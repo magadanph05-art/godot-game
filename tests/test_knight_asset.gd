@@ -97,6 +97,7 @@ const ANIMS := {
 	"idle_u": [2.0, true], "walk_u": [0.7, true], "run_u": [0.7, true],
 	"draw": [0.4, false], "sheathe": [0.8, false],
 	"hit": [0.5, false], "block_hit": [0.4667, false], "death": [1.5, false],
+	"attack_2_chain": [0.7667, false], "attack_3_chain": [0.8667, false],
 }
 
 
@@ -136,3 +137,35 @@ func test_no_cape_or_root_tracks() -> void:
 			var sub := str(a.track_get_path(t).get_concatenated_subnames())
 			assert_true(not sub.begins_with("cape_"), "%s anima la capa (%s)" % [name, sub])
 			assert_true(sub != "root", "%s anima el hueso root" % name)
+
+
+## Postura (relativa a la cadera) de varios huesos y la punta de la espada en el instante t.
+func _pose(k: Node, anim: String, t: float) -> PackedVector3Array:
+	var ap: AnimationPlayer = k.find_children("*", "AnimationPlayer", true, false)[0]
+	var sk: Skeleton3D = k.find_children("*", "Skeleton3D", true, false)[0]
+	ap.play(anim)
+	ap.seek(t, true)
+	ap.pause()
+	sk.force_update_all_bone_transforms()
+	var hips := sk.get_bone_global_pose(sk.find_bone("hips")).origin
+	var out := PackedVector3Array()
+	for b in ["hand_R", "hand_L", "forearm_R", "head", "chest", "foot_L", "foot_R"]:
+		out.append(sk.get_bone_global_pose(sk.find_bone(b)).origin - hips)
+	var s := sk.get_bone_global_pose(sk.find_bone("sword"))
+	out.append(s.origin + s.basis.y.normalized() * 0.8 - hips)
+	return out
+
+
+func test_chain_animations_start_where_previous_attack_leaves_off() -> void:
+	var k := _knight()
+	if k == null:
+		return
+	await wait_physics(1)
+	# el combo enlaza 0,167 s después del impacto del golpe anterior
+	for case in [["attack_1", 0.30 + 0.1667, "attack_2_chain"], ["attack_2", 0.3667 + 0.1667, "attack_3_chain"]]:
+		var a := _pose(k, case[0], case[1])
+		var b := _pose(k, case[2], 0.0)
+		var worst := 0.0
+		for i in a.size():
+			worst = maxf(worst, a[i].distance_to(b[i]))
+		assert_true(worst < 0.05, "%s empieza en la postura en que termina %s (máx. %.3f m)" % [case[2], case[0], worst])

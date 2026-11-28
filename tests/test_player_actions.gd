@@ -262,4 +262,4 @@ func test_combo_chains_soon_after_hit() -> void:
 	await wait_physics(5)
 	click()  # en cola durante el golpe 1
 	await wait_physics(25)  # 0,5 s: impacto (0,3 s) + 0,15 s ya pasados, aún sin terminar la animación (0,7 s)
-	assert_true(p.combo_index == 2, "el siguiente golpe empieza 0,15 s después del impacto, sin esperar al final (combo %d)" % p.combo_index)
+	assert_true(p.combo_index == 2, "el siguiente golpe empieza 0,167 s después del impacto, sin esperar al final (combo %d)" % p.combo_index)

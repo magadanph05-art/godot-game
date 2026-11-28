@@ -222,3 +222,10 @@ trasladadas al esqueleto del caballero por `tools/blender/retarget_mixamo.py`:
 - Combo a una mano sin escudo (pedido del usuario): Mixamo `Standing Melee Attack Horizontal` →
   `Backhand` → `Downward`, usando solo el tramo del golpe; salto de Mixamo (`Jump`) troceado en
   impulso / aire / aterrizaje (en el aire sin subir la cadera: la altura la pone la física).
+- Continuidad del combo (pedido del usuario): animaciones de enlace `attack_2_chain` y
+  `attack_3_chain`, generadas en Blender (`make_chain`): empiezan exactamente en la postura en que
+  el golpe anterior queda 5 fotogramas (0,167 s) después de su impacto, pasan en 0,2 s (con
+  aceleración suave) a la postura de 4 fotogramas antes del impacto del golpe siguiente y siguen esa
+  animación. Así el golpe encadenado no repite la preparación desde reposo. Impacto encadenado a
+  0,333 s. Desde reposo se usan las animaciones normales. Prueba: el enlace arranca a < 5 cm de la
+  postura de salida.

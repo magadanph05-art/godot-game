@@ -814,6 +814,70 @@ def apply_mixamo(armature):
     return timings
 
 
+def _sample(action, frame):
+    """Valores (rotación y posición) de cada hueso de una acción en un fotograma (con decimales)."""
+    out = {}
+    for fc in action.fcurves:
+        if not fc.data_path.startswith("pose.bones["):
+            continue
+        bone = fc.data_path.split('"')[1]
+        prop = fc.data_path.rsplit(".", 1)[1]
+        out.setdefault((bone, prop), {})[fc.array_index] = fc.evaluate(frame)
+    return out
+
+
+def _ease(t):
+    return t * t * (3.0 - 2.0 * t)  # suave al salir y al llegar
+
+
+def make_chain(armature, prev_name, exit_frame, next_name, next_hit, name, blend=6, lead=4):
+    """Golpe encadenado: empieza en la postura de `prev_name` en `exit_frame`, pasa en `blend`
+    fotogramas (con aceleración suave) a la postura de `next_name` `lead` fotogramas antes de su
+    impacto, y desde ahí sigue esa animación. El impacto queda en blend + lead fotogramas."""
+    from mathutils import Quaternion
+    prev = bpy.data.actions[prev_name]
+    nxt = bpy.data.actions[next_name]
+    entry = next_hit - lead
+    end = int(nxt.frame_range[1])
+    start_pose = _sample(prev, exit_frame)
+    act = bpy.data.actions.new(name)
+    act.use_fake_user = True
+    armature.animation_data.action = act
+    pbs = armature.pose.bones
+    n_frames = blend + (end - entry)
+    prev_q = {}
+    for f in range(n_frames + 1):
+        if f <= blend:
+            target = _sample(nxt, entry)
+            w = _ease(f / blend)
+        else:
+            target = _sample(nxt, entry + (f - blend))
+            w = 1.0
+        for (bone, prop), vals in target.items():
+            pb = pbs[bone]
+            a0 = start_pose.get((bone, prop), vals)
+            if prop == "rotation_quaternion":
+                q0 = Quaternion([a0[i] for i in range(4)])
+                q1 = Quaternion([vals[i] for i in range(4)])
+                if q0.dot(q1) < 0:
+                    q1.negate()
+                q = q0.slerp(q1, w)
+                if bone in prev_q and prev_q[bone].dot(q) < 0:
+                    q.negate()
+                prev_q[bone] = q
+                pb.rotation_mode = "QUATERNION"
+                pb.rotation_quaternion = q
+                pb.keyframe_insert("rotation_quaternion", frame=f)
+            elif prop == "location":
+                pb.location = [a0[i] + (vals[i] - a0[i]) * w for i in range(3)]
+                pb.keyframe_insert("location", frame=f)
+    track = armature.animation_data.nla_tracks.new()
+    track.name = name
+    track.strips.new(name, 0, act)
+    armature.animation_data.action = None
+    print("Enlace %s: impacto en %.3f s, duración %.3f s" % (name, (blend + lead) / FPS, n_frames / FPS))
+
+
 def build_animations(armature):
     bpy.context.scene.render.fps = FPS
     armature.animation_data_create()
@@ -833,6 +897,11 @@ def build_animations(armature):
         bake(armature, a)
     if os.path.isdir(MIXAMO_DIR):
         apply_mixamo(armature)
+        # Versiones de enlace del combo: el golpe encadenado arranca donde lo deja el anterior.
+        # (Salida 5 fotogramas = 0,167 s después del impacto, en fotogramas exactos para que Blender y
+        #  Godot coincidan; los impactos están en los fotogramas 9 / 11 / 12.)
+        make_chain(armature, "attack_1", 9 + 5, "attack_2", 11, "attack_2_chain")
+        make_chain(armature, "attack_2", 11 + 5, "attack_3", 12, "attack_3_chain")
     # dejar el esqueleto en reposo
     for p in armature.pose.bones:
         p.rotation_quaternion = (1, 0, 0, 0)

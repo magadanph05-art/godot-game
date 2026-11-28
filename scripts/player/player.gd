@@ -40,6 +40,10 @@ signal roll_finished
 @export var attack_hit_times: PackedFloat32Array = [0.30, 0.3667, 0.40]
 ## Duración de cada golpe del combo (s).
 @export var attack_durations: PackedFloat32Array = [0.70, 0.80, 0.9333]
+## Impacto y duración de los golpes 2 y 3 cuando salen encadenados (animaciones de enlace, que
+## arrancan en la postura en que deja el golpe anterior). El índice 0 no se usa.
+@export var attack_chain_hit_times: PackedFloat32Array = [0.0, 0.3333, 0.3333]
+@export var attack_chain_durations: PackedFloat32Array = [0.0, 0.7667, 0.8667]
 ## Si la espada está envainada, tiempo que se tarda en desenvainar antes del primer golpe (s).
 @export var draw_lead_time: float = 0.3
 ## Tiempo tras terminar un golpe durante el que un clic encadena el siguiente.
@@ -55,7 +59,8 @@ signal roll_finished
 ## Tiempo tras el impacto a partir del que moverse corta la recuperación (s).
 @export var attack_cancel_after_hit: float = 0.15
 ## Tiempo tras el impacto a partir del que un golpe en cola empieza (combo ágil) (s).
-@export var combo_chain_after_hit: float = 0.15
+## (5 fotogramas: coincide con el inicio de las animaciones de enlace.)
+@export var combo_chain_after_hit: float = 0.1667
 ## Segundos sin atacar ni bloquear tras los que envaina la espada.
 @export var sheathe_delay: float = 5.0
 
@@ -100,6 +105,8 @@ var _hit_emitted: bool = false
 ## Espera antes de empezar el golpe actual (desenvainar) y si ya ha empezado.
 var _attack_lead: float = 0.0
 var _swing_started: bool = true
+## El golpe actual salió encadenado del anterior (usa la animación de enlace).
+var _chained: bool = false
 # Peticiones de la entrada, atendidas en el siguiente paso de física.
 var _want_jump: bool = false
 var _want_roll: bool = false
@@ -311,15 +318,15 @@ func _process_attack(delta: float) -> void:
 		return
 
 	var i := clampi(combo_index, 1, 3) - 1
-	var hit_time := _attack_lead + attack_hit_times[i]
-	var duration := _attack_lead + attack_durations[i]
+	var hit_time := _attack_lead + (attack_chain_hit_times[i] if _chained else attack_hit_times[i])
+	var duration := _attack_lead + (attack_chain_durations[i] if _chained else attack_durations[i])
 	if not _swing_started and _state_time >= _attack_lead:
 		_swing_started = true
-		model.play_attack(combo_index)
+		model.play_attack(combo_index, _chained)
 
 	var forward := _model_forward()
 	var swinging := _state_time >= _attack_lead and _state_time < hit_time
-	var lunge := attack_step / attack_hit_times[i] if swinging else 0.0
+	var lunge := attack_step / (hit_time - _attack_lead) if swinging else 0.0
 	var weight := clampf(acceleration * 2.0 * delta, 0.0, 1.0)
 	velocity.x = lerpf(velocity.x, forward.x * lunge, weight)
 	velocity.z = lerpf(velocity.z, forward.z * lunge, weight)
@@ -337,9 +344,10 @@ func _process_attack(delta: float) -> void:
 		_attack_buffer_left = 0.0  # el clic ya está en la cola: que no cuente dos veces
 
 	if _attacks_queued > 0 and combo_index < 3 and _state_time >= hit_time + combo_chain_after_hit:
-		# Combo ágil: el golpe en cola no espera a que termine la animación del anterior.
+		# Combo ágil: el golpe en cola no espera a que termine la animación del anterior, y arranca
+		# desde la postura en que lo deja (animación de enlace).
 		var remaining := _attacks_queued - 1
-		_start_attack(combo_index + 1)
+		_start_attack(combo_index + 1, true)
 		_attacks_queued = remaining
 	elif _state_time >= duration:
 		if _attacks_queued > 0 and combo_index < 3:
@@ -370,12 +378,13 @@ func _start_roll() -> void:
 	model.play_roll()
 
 
-func _start_attack(index: int) -> void:
+func _start_attack(index: int, chained: bool = false) -> void:
 	var forward := get_camera_forward()
 	model.rotation.y = atan2(-forward.x, -forward.z)
 	combo_index = index
 	_attacks_queued = 0
 	_hit_emitted = false
+	_chained = chained and index > 1
 	_enter(State.ATTACK)
 	if index == 1 and not model.is_sword_drawn():
 		# Primero desenvaina (solo la parte superior) y luego golpea.
@@ -385,7 +394,7 @@ func _start_attack(index: int) -> void:
 	else:
 		_attack_lead = 0.0
 		_swing_started = true
-		model.play_attack(index)
+		model.play_attack(index, _chained)
 
 
 func _enter(new_state: State) -> void:

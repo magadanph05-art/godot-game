@@ -25,7 +25,7 @@ func test_combo_continues_after_draw() -> void:
 	await wait_physics(15)
 	click()
 	await wait_physics(70)
-	assert_true(v.get_current_state() == &"attack_2" and p.combo_index == 2, "tras desenvainar sigue el combo (%s)" % v.get_current_state())
+	assert_true(String(v.get_current_state()).begins_with("attack_2") and p.combo_index == 2, "tras desenvainar sigue el combo (%s)" % v.get_current_state())
 
 
 func test_attack_when_drawn_starts_at_once() -> void:

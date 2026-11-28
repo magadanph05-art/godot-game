@@ -28,6 +28,8 @@ const ONE_SHOTS := {
 	&"attack_1": null,
 	&"attack_2": null,
 	&"attack_3": null,
+	&"attack_2_chain": null,
+	&"attack_3_chain": null,
 	&"death": null,
 }
 
@@ -249,9 +251,11 @@ func play_roll() -> void:
 	_go(&"roll")
 
 
-func play_attack(index: int) -> void:
+## `chained`: el golpe sale encadenado del anterior y usa su animación de enlace (golpes 2 y 3).
+func play_attack(index: int, chained: bool = false) -> void:
 	_cancel_sheathe()
-	_go(StringName("attack_%d" % clampi(index, 1, 3)))
+	var i := clampi(index, 1, 3)
+	_go(StringName("attack_%d_chain" % i) if chained and i > 1 else StringName("attack_%d" % i))
 
 
 func play_jump() -> void:
@@ -283,7 +287,7 @@ func _add_sword_light(skeleton: Skeleton3D) -> void:
 
 
 ## Acciones que deben verse al instante aunque haya un fundido en curso.
-const URGENT := [&"attack_1", &"attack_2", &"attack_3", &"roll", &"jump_start"]
+const URGENT := [&"attack_1", &"attack_2", &"attack_3", &"attack_2_chain", &"attack_3_chain", &"roll", &"jump_start"]
 
 
 func _go(state: StringName) -> void:
