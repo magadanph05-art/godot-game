@@ -94,6 +94,8 @@ const ANIMS := {
 	"block": [1.0, true],
 	"block_walk_f": [0.8, true], "block_walk_b": [0.8, true],
 	"block_strafe_l": [0.8, true], "block_strafe_r": [0.8, true],
+	"idle_u": [2.0, true], "walk_u": [0.6667, true], "run_u": [0.5333, true],
+	"draw": [0.4, false], "sheathe": [0.6, false], "attack_draw": [0.5, false],
 }
 
 

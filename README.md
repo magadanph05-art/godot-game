@@ -32,7 +32,8 @@ Juego de supervivencia en 3D para PC, desarrollado con **Godot 4.3** y GDScript.
 ## La partida
 
 Sobrevive a **10 oleadas** de sombras (esbirros, corredores, brutos y, en la última, el
-Señor de las Sombras). Los enemigos se encienden en rojo antes de golpear: rueda para esquivar o bloquea con clic derecho
+Señor de las Sombras). El caballero lleva la espada envainada: el primer ataque la desenvaina de un tajo y, tras unos
+segundos sin combatir, la vuelve a envainar. Los enemigos se encienden en rojo antes de golpear: rueda para esquivar o bloquea con clic derecho
 (bloquea el 70 % de lo que viene de frente; si bloqueas justo a tiempo, parada perfecta y el enemigo queda aturdido).
 Cada enemigo da experiencia; al subir de nivel eliges 1 de 3 mejoras (cada una con 3 niveles):
 

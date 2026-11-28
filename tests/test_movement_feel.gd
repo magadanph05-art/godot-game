@@ -126,7 +126,7 @@ func test_chained_attacks_skip_idle_pose() -> void:
 		var s: StringName = v.get_current_state()
 		if states.is_empty() or states[-1] != s:
 			states.append(s)
-	var i1 := states.find(&"attack_1")
+	var i1 := states.find(&"attack_draw") if states.has(&"attack_draw") else states.find(&"attack_1")
 	var i3 := states.find(&"attack_3")
 	assert_true(i1 != -1 and i3 != -1, "se ven los tres golpes (%s)" % [states])
 	assert_true(not states.slice(i1, i3).has(&"locomotion"), "sin volver a reposo entre golpes (%s)" % [states])

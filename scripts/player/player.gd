@@ -50,6 +50,8 @@ signal roll_finished
 @export var attack_buffer_time: float = 0.2
 ## Desde este momento del golpe, moverse corta la recuperación (s).
 @export var attack_cancel_time: float = 0.35
+## Segundos sin atacar ni bloquear tras los que envaina la espada.
+@export var sheathe_delay: float = 5.0
 
 @export_group("Cámara")
 @export var mouse_sensitivity: float = 0.002
@@ -99,6 +101,7 @@ var _jump_buffer_left: float = 0.0
 var _coyote_left: float = 0.0
 var _camera_distance: float = 0.0
 var _last_move_yaw: float = 0.0
+var _calm_time: float = 0.0
 
 
 @onready var combat: PlayerCombat = $Combat
@@ -156,6 +159,11 @@ func _physics_process(delta: float) -> void:
 	_jump_buffer_left = maxf(_jump_buffer_left - delta, 0.0)
 	_coyote_left = coyote_time if is_on_floor() else maxf(_coyote_left - delta, 0.0)
 
+	# Envainar tras un rato sin combatir.
+	_calm_time = 0.0 if state in [State.ATTACK, State.BLOCK] else _calm_time + delta
+	if state == State.MOVE and _calm_time >= sheathe_delay and model.is_sword_drawn():
+		model.sheathe_sword()
+
 	match state:
 		State.MOVE:
 			_process_move(delta)
@@ -196,6 +204,8 @@ func _process_move(delta: float) -> void:
 			block_time = 0.0
 			combo_index = 0
 			model.set_blocking(true)
+			if not model.is_sword_drawn():
+				model.draw_sword()
 			return
 		if _want_attack:
 			_attack_buffer_left = 0.0
@@ -336,7 +346,10 @@ func _start_attack(index: int) -> void:
 	_attacks_queued = 0
 	_hit_emitted = false
 	_enter(State.ATTACK)
-	model.play_attack(index)
+	if index == 1 and not model.is_sword_drawn():
+		model.play_attack_draw()  # desenvaina cortando
+	else:
+		model.play_attack(index)
 
 
 func _enter(new_state: State) -> void:

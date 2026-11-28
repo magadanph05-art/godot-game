@@ -177,3 +177,22 @@ Pedido por el usuario: no patinar al bloquear, espada natural al moverse, movimi
 - Ciclo de paso: talón al apoyar y punta al despegar, caída de cadera del lado que vuela con leve
   desplazamiento lateral, codo izquierdo que se dobla al adelantar el brazo, y zancadas más cortas
   y frecuentes (walk 0,67 s, run 0,53 s). En reposo, leve cambio del peso entre piernas.
+
+## Ampliación: espada envainada y espadazos humanos (2026-11-28)
+
+Pedido por el usuario: la espada envainada hasta atacar, y ataques lo más humanos posible.
+
+- Vaina en la cadera izquierda (parte de la malla, hueso `hips`); la espada es un objeto aparte
+  (`Sword`) que `KnightVisual` pone en la mano (hueso `sword`) o en la vaina (hueso `hips`).
+- Envainada: brazos libres al andar/correr (`idle_u`, `walk_u`, `run_u`), sin brillo. Desenvainada:
+  el brazo derecho usa las animaciones con espada (mezcla `Blend2` filtrada al brazo).
+- El primer ataque con la espada envainada es un tajo al desenvainar (`attack_draw`, impacto a
+  0,2 s como los demás). Bloquear la desenvaina (`draw`, solo parte superior). Tras 5 s sin
+  atacar ni bloquear la envaina (`sheathe`, solo parte superior: se puede andar a la vez).
+- La postura de agarre en la vaina y el brazo de los espadazos se resolvieron numéricamente
+  (mano y dirección de la hoja objetivo en cada fase) para que el cambio vaina↔mano no se note y
+  el impacto ocurra delante del cuerpo.
+- Espadazos con preparación, punto álgido, impacto, remate y asentamiento; la cadera adelanta
+  al torso; paso adelante con la pierna contraria. Pruebas: la hoja recorre un arco curvo
+  (> 1 m, curvatura > 12 cm, giro > 70°) y en el impacto la mano está delante y la hoja al frente.
+- Las acciones urgentes (atacar, rodar, saltar) no esperan a que termine un fundido.

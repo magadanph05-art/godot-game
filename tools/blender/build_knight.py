@@ -88,6 +88,11 @@ for side, s in (("R", 1), ("L", -1)):
 # La espada sale del puño derecho hacia delante (+Y); su eje local Y es el de la hoja.
 GRIP = Vector((0.36, 0.05, 0.89))
 BONES["sword"] = (tuple(GRIP), tuple(GRIP + Vector((0, 0.3, 0))), "hand_R")
+# Espada envainada: empuñadura junto a la cadera izquierda, hoja hacia abajo y atrás.
+# (Godot usa los mismos valores en knight_visual.gd, convertidos a sus ejes: (x, z, −y).)
+SHEATH_GRIP = (-0.24, 0.05, 0.98)
+SHEATH_DIR = (0.0, -0.6, -0.8)
+SHEATH_ANGLE = math.degrees(math.atan2(SHEATH_DIR[2], SHEATH_DIR[1]))  # giro en X que lleva +Y a SHEATH_DIR
 BONE_ORDER = list(BONES.keys())
 
 
@@ -299,14 +304,36 @@ def build_body(mb):
         mb.box((0.10, 0.25, 0.08), (0.11 * s, 0.045, 0.04), W, f"foot_{side}")
         mb.box((0.104, 0.05, 0.05), (0.11 * s, 0.155, 0.03), G, f"foot_{side}")
 
-    # --- Espada divina (en el puño derecho, a lo largo de +Y) ---
-    gx, gy, gz = GRIP
-    mb.frustum((gx, gy - 0.09, gz), (gx, gy + 0.09, gz), 0.019, 0.019, L, "sword", segs=8)          # empuñadura
-    mb.box((0.035, 0.035, 0.22), (gx, gy + 0.105, gz), G, "sword")                                  # guarda
-    mb.ellipsoid((0.022, 0.022, 0.022), (gx, gy + 0.105, gz + 0.115), G, "sword", segs=8, rings=5)
-    mb.ellipsoid((0.022, 0.022, 0.022), (gx, gy + 0.105, gz - 0.115), G, "sword", segs=8, rings=5)
-    mb.ellipsoid((0.032, 0.032, 0.032), (gx, gy - 0.115, gz), G, "sword", segs=10, rings=6)         # pomo
-    mb.blade((gx, gy + 0.12, gz), 0.88, 0.06, 0.016, "Blade_Glow", "sword")
+    # --- Vaina en la cadera izquierda (la espada es un objeto aparte: build_sword) ---
+    sheath_rot = rot_x(SHEATH_ANGLE)
+    d = Vector(SHEATH_DIR)
+    throat = Vector(SHEATH_GRIP) + d * 0.12
+    mb.box((0.03, 0.9, 0.075), tuple(throat + d * 0.45), L, "hips", rot=sheath_rot)
+    mb.box((0.036, 0.06, 0.085), tuple(throat + d * 0.03), G, "hips", rot=sheath_rot)   # boca dorada
+    mb.box((0.036, 0.08, 0.08), tuple(throat + d * 0.87), G, "hips", rot=sheath_rot)    # contera
+    mb.box((0.05, 0.03, 0.1), (SHEATH_GRIP[0] + 0.05, SHEATH_GRIP[1], SHEATH_GRIP[2] + 0.06), L, "hips")  # tahalí
+
+
+def build_sword():
+    """Espada divina como objeto propio con origen en la empuñadura (la hoja a lo largo de +Y).
+    En Godot va en la mano (hueso `sword`) o envainada (cadera)."""
+    mb = MeshBuilder()
+    G, L = "Armor_Gold", "Leather"
+    mb.frustum((0, -0.09, 0), (0, 0.09, 0), 0.019, 0.019, L, None, segs=8)          # empuñadura
+    mb.box((0.035, 0.035, 0.22), (0, 0.105, 0), G, None)                            # guarda
+    mb.ellipsoid((0.022, 0.022, 0.022), (0, 0.105, 0.115), G, None, segs=8, rings=5)
+    mb.ellipsoid((0.022, 0.022, 0.022), (0, 0.105, -0.115), G, None, segs=8, rings=5)
+    mb.ellipsoid((0.032, 0.032, 0.032), (0, -0.115, 0), G, None, segs=10, rings=6)  # pomo
+    mb.blade((0, 0.12, 0), 0.88, 0.06, 0.016, "Blade_Glow", None)
+    mesh = bpy.data.meshes.new("SwordMesh")
+    mb.bm.to_mesh(mesh)
+    mb.bm.free()
+    for name in MAT_ORDER:
+        mesh.materials.append(bpy.data.materials[name])
+    obj = bpy.data.objects.new("Sword", mesh)
+    obj.location = GRIP
+    bpy.context.collection.objects.link(obj)
+    return obj
 
 
 def build_mesh(armature):
@@ -410,7 +437,10 @@ def bake(armature, anim):
         if anim.frames not in keys:
             keys[anim.frames] = keys[0] if anim.loop else (0, 0, 0)
         prev = None
-        delay = 1 if (bone in SECONDARY and not anim.loop) else 0
+        # En los espadazos solo se retrasa la cabeza: si la muñeca va con retraso, en el
+        # impacto la hoja apunta hacia arriba en lugar de hacia el corte.
+        secondary = {"head"} if anim.name.startswith("attack") else SECONDARY
+        delay = 1 if (bone in secondary and not anim.loop) else 0
         for f in sorted(keys):
             ff = f if f in (0, anim.frames) else min(f + delay, anim.frames - 1)
             p.rotation_quaternion = euler_q(rest3, add(BASE.get(bone, (0, 0, 0)), keys[f]), prev)
@@ -435,28 +465,46 @@ def bake(armature, anim):
 # (se suma a BASE). En reposo descansa baja, apuntando al suelo por delante.
 SWORD_CARRY = {"upper_arm_R": (0, -8, 0), "forearm_R": (-22, 0, 0), "hand_R": (-70, 0, 0)}
 SWORD_REST = {"forearm_R": (-12, 0, 0), "hand_R": (-35, 0, 0)}
+# Mano derecha vacía (espada envainada): igual que la izquierda.
+UNARMED_R = {"forearm_R": (-15, 0, 0), "hand_R": (75, 0, 0)}
+# Mano derecha sobre la empuñadura envainada (cadera izquierda); la izquierda sujeta la vaina.
+# (Ángulos buscados numéricamente: la mano queda a ~6 cm de la empuñadura envainada y la hoja
+#  alineada con la vaina con <2° de error, para que el cambio vaina→mano no se note.)
+GRAB_SHEATH = {"chest": (5, 0, 22), "spine": (2, 0, 8), "hips": (0, 0, 8),
+               "upper_arm_R": (10, 20, 40), "forearm_R": (0, 0, 0), "hand_R": (-75, -45, -30),
+               "upper_arm_L": (10, 0, -15), "forearm_L": (55, 0, 0)}
 
 
-def anim_idle():
-    a = Anim("idle", 60, True)
+def anim_idle(name="idle", armed=True):
+    a = Anim(name, 60, True)
     for f, k in ((0, 0.0), (30, 1.0)):
         a.r(f, chest=(-2 * k, 0, 0), head=(2 * k, 0, 0), spine=(0, 0, 0),
             hips=(0, 1.5 * k - 0.75, 0))  # leve cambio del peso de una pierna a otra
         a.rs(f, sides("upper_arm_R", (2 * k, 0, 0)))
-        a.rs(f, {b: add(v, (2 * k, 0, 0)) if b == "forearm_R" else v for b, v in SWORD_REST.items()})
+        hand = SWORD_REST if armed else UNARMED_R
+        a.rs(f, {b: add(v, (2 * k, 0, 0)) if b == "forearm_R" else v for b, v in hand.items()})
         a.l(f, "hips", (0.006 * (k - 0.5), 0, -0.008 * k))
     return a
 
 
-def gait(name, frames, stride, knee, lean, bob, arm, twist):
+def gait(name, frames, stride, knee, lean, bob, arm, twist, armed=True):
     """Ciclo de paso con apoyo de talón, despegue de punta, balanceo de cadera,
-    contrarrotación de hombros y la espada llevada baja hacia atrás."""
+    contrarrotación de hombros; con la espada baja hacia atrás o con los brazos libres."""
     a = Anim(name, frames, True)
     h = frames // 2
     for f, phase in ((0, 1), (h // 2, 0), (h, -1), (h + h // 2, 0)):
         # phase 1: pierna derecha delante; phase -1: izquierda delante; 0: paso intermedio
         lead_R = phase == 1
         lead_L = phase == -1
+        if armed:
+            right_arm = {"upper_arm_R": add(SWORD_CARRY["upper_arm_R"], (-arm * 0.45 * phase, 0, 0)),
+                         "forearm_R": add(SWORD_CARRY["forearm_R"], (6 * max(-phase, 0), 0, 0)),
+                         "hand_R": add(SWORD_CARRY["hand_R"], (-6 * phase, 0, 0))}
+        else:
+            right_arm = {"upper_arm_R": (-arm * phase, 0, 0),
+                         "forearm_R": add(UNARMED_R["forearm_R"], (12 * max(-phase, 0) + 4, 0, 0)),
+                         "hand_R": UNARMED_R["hand_R"]}
+        a.rs(f, right_arm)
         a.r(f,
             thigh_R=(stride * phase, 0, 0), thigh_L=(-stride * phase, 0, 0),
             shin_R=(-knee * (1 if lead_L else 0.12), 0, 0), shin_L=(-knee * (1 if lead_R else 0.12), 0, 0),
@@ -465,9 +513,6 @@ def gait(name, frames, stride, knee, lean, bob, arm, twist):
             foot_L=(16 if lead_L else (-22 if lead_R else 0), 0, 0),
             upper_arm_L=(arm * phase, 0, 0),
             forearm_L=(12 * max(phase, 0) + 4, 0, 0),
-            upper_arm_R=add(SWORD_CARRY["upper_arm_R"], (-arm * 0.45 * phase, 0, 0)),
-            forearm_R=add(SWORD_CARRY["forearm_R"], (6 * max(-phase, 0), 0, 0)),
-            hand_R=add(SWORD_CARRY["hand_R"], (-6 * phase, 0, 0)),
             spine=(lean * 0.5, 0, twist * phase), chest=(lean * 0.5, 0, twist * phase),
             hips=(0, 0, -twist * phase * 0.8), head=(-lean, 0, -twist * phase))
         a.l(f, "hips", (0, 0, -bob if phase != 0 else 0.0))
@@ -476,6 +521,30 @@ def gait(name, frames, stride, knee, lean, bob, arm, twist):
     a.r(h + h // 2, shin_R=(-knee * 1.1, 0, 0), shin_L=(-knee * 0.08, 0, 0), hips=(0, -3, 0))
     a.l(h // 2, "hips", (0.015, 0, 0.0))
     a.l(h + h // 2, "hips", (-0.015, 0, 0.0))
+    return a
+
+
+def anim_draw():
+    """Desenvainar (solo parte superior; 0,4 s): la mano cruza a la cadera izquierda, agarra
+    (Godot pasa la espada a la mano a los 0,13 s) y la saca hacia arriba y adelante."""
+    a = Anim("draw", 12, False)
+    a.rs(0, UNARMED_R)
+    a.rs(3, GRAB_SHEATH)
+    a.rs(4, GRAB_SHEATH)
+    a.r(8, chest=(0, 0, 4), upper_arm_R=(105, 0, 10), forearm_R=(25, 0, 0), hand_R=(25, 0, 0))
+    a.rs(12, SWORD_REST)
+    return a
+
+
+def anim_sheathe():
+    """Envainar (solo parte superior; 0,6 s): levanta la espada, la lleva a la vaina
+    (Godot la pasa a la cadera a los 0,4 s) y suelta la mano."""
+    a = Anim("sheathe", 18, False)
+    a.rs(0, SWORD_REST)
+    a.r(5, chest=(0, 0, 10), upper_arm_R=(70, 0, 30), forearm_R=(60, 0, 0), hand_R=(0, 0, 0))
+    a.rs(10, GRAB_SHEATH)
+    a.rs(14, GRAB_SHEATH)
+    a.rs(18, UNARMED_R)
     return a
 
 
@@ -518,48 +587,102 @@ def anim_land():
     return a
 
 
-def attack(name, windup, strike, follow, legs=None, hips_step=0.12):
-    """Espadazo de 15 fotogramas (0,5 s) con impacto en el fotograma 6 (0,2 s)."""
+def attack(name, poses, legs, step=(0.0, 0.15), start=None):
+    """Espadazo de 15 fotogramas (0,5 s) con impacto en el fotograma 6 (0,2 s).
+
+    poses: {fotograma: {hueso: rotación}} para la preparación (2), el punto álgido (4), el
+    impacto (6), el seguimiento que se pasa de largo (8) y el asentamiento (11); al final (15)
+    vuelve a la guardia. La cadera va un fotograma por delante del torso y el brazo/muñeca uno
+    por detrás (ver SECONDARY), así el golpe nace de las piernas y termina en la hoja.
+    legs: pose de piernas del paso adelante (fotogramas 4–11). step: avance (y) de la cadera.
+    """
     a = Anim(name, 15, False)
-    stance = legs or {"thigh_R": (25, 0, 0), "shin_R": (-20, 0, 0), "thigh_L": (-20, 0, 0), "shin_L": (-15, 0, 0)}
-    a.rs(3, {**windup, **stance})
-    a.rs(6, {**strike, **stance}).l(6, "hips", (0, hips_step, -0.05))
-    a.rs(10, {**follow, **stance}).l(10, "hips", (0, hips_step, -0.04))
+    if start:
+        a.rs(0, start)
+    for f, pose in poses.items():
+        a.rs(f, pose)
+    for f in (4, 6, 8, 11):
+        a.rs(f, legs)
+    a.rs(2, {k: tuple(x * 0.3 for x in v) for k, v in legs.items()})
+    a.l(4, "hips", (0, step[0], -0.03)).l(6, "hips", (0, step[1], -0.07))
+    a.l(8, "hips", (0, step[1] * 1.15, -0.08)).l(11, "hips", (0, step[1], -0.05))
     return a
 
 
 def anim_attacks():
-    a1 = attack(  # tajo diagonal de derecha-arriba a izquierda-abajo
-        "attack_1",
-        windup={"chest": (5, 0, -35), "spine": (0, 0, -10), "upper_arm_R": (120, -20, -40),
-                "forearm_R": (10, 0, 0), "hand_R": (40, 0, 0)},
-        strike={"chest": (-15, 0, 30), "spine": (-5, 0, 10), "upper_arm_R": (60, 30, 50),
-                "forearm_R": (-20, 0, 0), "hand_R": (30, 0, 0)},
-        follow={"chest": (-10, 0, 40), "spine": (-5, 0, 12), "upper_arm_R": (25, 45, 55),
-                "forearm_R": (0, 0, 0), "hand_R": (10, 0, 0)})
-    a2 = attack(  # revés horizontal: se prepara junto al hombro izquierdo y barre hacia la derecha
-        "attack_2",
-        windup={"chest": (0, 0, 45), "spine": (0, 0, 12), "upper_arm_R": (75, 0, 95),
-                "forearm_R": (60, 0, 0), "hand_R": (0, 0, 0)},
-        strike={"chest": (-10, 0, -35), "spine": (0, 0, -10), "upper_arm_R": (85, 0, -50),
-                "forearm_R": (5, 0, 0), "hand_R": (20, 90, 0)},
-        follow={"chest": (-5, 0, -50), "spine": (0, 0, -12), "upper_arm_R": (70, 0, -75),
-                "forearm_R": (10, 0, 0), "hand_R": (20, 90, 0)},
-        legs={"thigh_L": (25, 0, 0), "shin_L": (-20, 0, 0), "thigh_R": (-20, 0, 0), "shin_R": (-15, 0, 0)})
-    a3 = attack(  # tajo descendente amplio a dos manos
-        "attack_3",
-        windup={"chest": (15, 0, 0), "spine": (10, 0, 0), "head": (10, 0, 0),
-                "upper_arm_R": (165, -10, 0), "forearm_R": (20, 0, 0), "hand_R": (60, 0, 0),
-                "upper_arm_L": (160, 10, 0), "forearm_L": (30, 0, 0)},
-        strike={"chest": (-35, 0, 0), "spine": (-15, 0, 0), "head": (-10, 0, 0),
-                "upper_arm_R": (55, -10, 0), "forearm_R": (0, 0, 0), "hand_R": (20, 0, 0),
-                "upper_arm_L": (50, 10, 0), "forearm_L": (10, 0, 0)},
-        follow={"chest": (-30, 0, 0), "spine": (-12, 0, 0), "upper_arm_R": (35, -10, 0),
-                "forearm_R": (0, 0, 0), "hand_R": (0, 0, 0), "upper_arm_L": (30, 10, 0)},
-        legs={"thigh_R": (40, 0, 0), "shin_R": (-45, 0, 0), "thigh_L": (-30, 0, 0), "shin_L": (-20, 0, 0)},
-        hips_step=0.2)
-    a3.l(6, "hips", (0, 0.2, -0.15)).l(10, "hips", (0, 0.2, -0.14))
-    return [a1, a2, a3]
+    # Brazo derecho de los fotogramas 4/6/8/11 resuelto numéricamente para que la mano y la hoja
+    # pasen por posiciones de un espadazo real (en el impacto, delante del cuerpo).
+    step_left = {"thigh_L": (30, 0, 0), "shin_L": (-28, 0, 0), "foot_L": (10, 0, 0),
+                 "thigh_R": (-20, 0, 0), "shin_R": (-14, 0, 0), "foot_R": (-15, 0, 0)}
+    step_right = {"thigh_R": (28, 0, 0), "shin_R": (-25, 0, 0), "foot_R": (10, 0, 0),
+                  "thigh_L": (-20, 0, 0), "shin_L": (-14, 0, 0), "foot_L": (-15, 0, 0)}
+    lunge = {"thigh_R": (48, 0, 0), "shin_R": (-55, 0, 0), "foot_R": (15, 0, 0),
+             "thigh_L": (-32, 0, 0), "shin_L": (-22, 0, 0), "foot_L": (-20, 0, 0)}
+
+    a1 = attack(  # tajo diagonal: de arriba a la derecha hacia abajo a la izquierda
+        "attack_1", {
+            2: {"chest": (5, 0, -15), "hips": (0, 0, -8), "upper_arm_R": (60, -10, -20),
+                "forearm_R": (30, 0, 0), "hand_R": (20, 0, 0)},
+            4: {"chest": (10, 0, -40), "spine": (5, 0, -12), "hips": (0, 0, 5),
+                "upper_arm_R": (90, 15, 53), "forearm_R": (75, 0, 0), "hand_R": (0, 8, -27),
+                "upper_arm_L": (40, 0, -30), "head": (0, 0, 10)},
+            6: {"chest": (-15, 0, 30), "spine": (-5, 0, 10), "hips": (0, 0, 28),
+                "upper_arm_R": (231, 97, 113), "forearm_R": (30, 0, 0), "hand_R": (-90, 25, 3),
+                "upper_arm_L": (20, 0, 20), "head": (0, 0, -8)},
+            8: {"chest": (-20, 0, 45), "spine": (-6, 0, 12), "hips": (0, 0, 30),
+                "upper_arm_R": (193, 99, 113), "forearm_R": (0, 0, 0), "hand_R": (-60, 16, 3),
+                "upper_arm_L": (15, 0, 25), "head": (0, 0, -12)},
+            11: {"chest": (-8, 0, 25), "hips": (0, 0, 15), "upper_arm_R": (193, 127, 173),
+                 "forearm_R": (22, 0, 0), "hand_R": (-52, -4, 43)},
+        }, step_left)
+    a2 = attack(  # revés horizontal: desde el hombro izquierdo barre hacia la derecha
+        "attack_2", {
+            2: {"chest": (0, 0, 18), "hips": (0, 0, 8), "upper_arm_R": (45, -20, 60),
+                "forearm_R": (40, 0, 0), "hand_R": (-30, 10, 0)},
+            4: {"chest": (0, 0, 45), "spine": (0, 0, 12), "hips": (0, 0, 5),
+                "upper_arm_R": (45, -33, 64), "forearm_R": (30, 0, 0), "hand_R": (-45, 14, -8),
+                "upper_arm_L": (20, 0, 35), "head": (0, 0, -10)},
+            6: {"chest": (-10, 0, -10), "spine": (0, 0, -4), "hips": (0, 0, -10),
+                "upper_arm_R": (47, 38, 40), "forearm_R": (30, 0, 0), "hand_R": (-7, -18, -3),
+                "upper_arm_L": (25, 0, -25), "head": (0, 0, 4)},
+            8: {"chest": (-6, 0, -25), "spine": (0, 0, -8), "hips": (0, 0, -20),
+                "upper_arm_R": (77, 68, 40), "forearm_R": (43, 0, 0), "hand_R": (10, 14, -26),
+                "head": (0, 0, 10)},
+            11: {"chest": (0, 0, -12), "hips": (0, 0, -8), "upper_arm_R": (132, 100, 70),
+                 "forearm_R": (-4, 0, 0), "hand_R": (-15, 6, -103)},
+        }, step_right)
+    a3 = attack(  # tajo vertical a dos manos, con zancada
+        "attack_3", {
+            2: {"chest": (14, 0, 0), "spine": (6, 0, 0), "upper_arm_R": (140, -10, 0), "upper_arm_L": (135, 10, 0),
+                "forearm_R": (35, 0, 0), "forearm_L": (40, 0, 0), "hand_R": (25, 0, 0)},
+            4: {"chest": (18, 0, 0), "spine": (10, 0, 0), "head": (10, 0, 0), "hips": (-5, 0, 0),
+                "upper_arm_R": (175, -10, 0), "forearm_R": (30, 0, 0), "hand_R": (40, 0, 0),
+                "upper_arm_L": (165, 10, 0), "forearm_L": (35, 0, 0)},
+            6: {"chest": (-26, 0, 0), "spine": (-10, 0, 0), "head": (-4, 0, 0), "hips": (-8, 0, 0),
+                "upper_arm_R": (60, -10, 0), "forearm_R": (0, 0, 0), "hand_R": (5, 0, 0),
+                "upper_arm_L": (55, 10, 0), "forearm_L": (10, 0, 0)},
+            8: {"chest": (-30, 0, 0), "spine": (-12, 0, 0), "hips": (-9, 0, 0),
+                "upper_arm_R": (25, -10, 0), "hand_R": (20, 0, 0), "upper_arm_L": (20, 10, 0)},
+            11: {"chest": (-15, 0, 0), "spine": (-6, 0, 0), "upper_arm_R": (35, -5, 0),
+                 "hand_R": (10, 0, 0), "upper_arm_L": (20, 5, 0)},
+        }, lunge, step=(-0.03, 0.25))
+    a3.l(6, "hips", (0, 0.25, -0.16)).l(8, "hips", (0, 0.28, -0.17)).l(11, "hips", (0, 0.24, -0.1))
+    ad = attack(  # tajo al desenvainar: agarra en la cadera izquierda y corta en horizontal
+        "attack_draw", {
+            2: GRAB_SHEATH,
+            3: GRAB_SHEATH,
+            4: {"chest": (0, 0, 12), "spine": (0, 0, 4), "hips": (0, 0, -5),
+                "upper_arm_R": (28, 26, 30), "forearm_R": (0, 0, 0), "hand_R": (-45, 105, 30),
+                "upper_arm_L": (15, 0, -20), "forearm_L": (45, 0, 0)},
+            6: {"chest": (-10, 0, -10), "spine": (0, 0, -4), "hips": (0, 0, -8),
+                "upper_arm_R": (49, -34, 45), "forearm_R": (-4, 0, 0), "hand_R": (-71, -30, 60),
+                "upper_arm_L": (20, 0, 20), "head": (0, 0, 4)},
+            8: {"chest": (-6, 0, -25), "spine": (0, 0, -8), "hips": (0, 0, -18),
+                "upper_arm_R": (21, -60, 45), "forearm_R": (-4, 0, 0), "hand_R": (-97, -160, 45)},
+            11: {"chest": (0, 0, -10), "hips": (0, 0, -6), "upper_arm_R": (-22, -38, 67),
+                 "forearm_R": (34, 0, 0), "hand_R": (-89, 9, 45)},
+        }, step_right, start=UNARMED_R)
+    return [a1, a2, a3, ad]
 
 
 # Guardia: espada cruzada delante del cuerpo (se suma a BASE).
@@ -618,7 +741,10 @@ def block_step(name, direction):
 def build_animations(armature):
     bpy.context.scene.render.fps = FPS
     armature.animation_data_create()
-    anims = [anim_idle(),
+    anims = [anim_idle(), anim_idle("idle_u", armed=False),
+             gait("walk_u", 20, stride=35, knee=50, lean=-6, bob=0.03, arm=22, twist=7, armed=False),
+             gait("run_u", 16, stride=50, knee=95, lean=-15, bob=0.05, arm=38, twist=10, armed=False),
+             anim_draw(), anim_sheathe(),
              # Pasos más cortos y frecuentes (más humanos); velocidad natural ≈ 4 · 0,85 m ·
              # sen(zancada) / duración: ≈2,9 m/s (walk) y ≈4,9 m/s (run). El resto lo cubre la
              # escala de tiempo en Godot.
@@ -643,6 +769,7 @@ def main():
         make_material(name, hexcol, metallic, roughness, emission)
     armature = build_armature()
     build_mesh(armature)
+    build_sword()
     build_animations(armature)
     os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
     bpy.ops.export_scene.gltf(
