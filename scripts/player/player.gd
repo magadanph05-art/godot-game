@@ -43,7 +43,7 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 
-	var crouching := Input.is_action_pressed("crouch")
+	var crouching := Input.is_action_pressed("roll")
 	if Input.is_action_just_pressed("jump") and is_on_floor() and not crouching:
 		velocity.y = jump_velocity
 
