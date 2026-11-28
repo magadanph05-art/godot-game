@@ -738,6 +738,76 @@ def block_step(name, direction):
     return a
 
 
+MIXAMO_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "mixamo")
+
+
+def apply_mixamo(armature):
+    """Sustituye las animaciones hechas por código por capturas de movimiento de Mixamo
+    (si están en tools/mixamo/). Devuelve los tiempos medidos para sincronizar el juego."""
+    import tempfile
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import retarget_mixamo as rm
+    pack = rm.extract_pack(MIXAMO_DIR, tempfile.mkdtemp())
+    P = lambda n: os.path.join(pack, n + ".fbx")
+    M = lambda n: os.path.join(MIXAMO_DIR, n + ".fbx")
+    pb = armature.pose.bones
+    # Postura relajada de referencia para los brazos (el paquete lleva el brazo izquierdo como
+    # si sujetara un escudo, y con la espada envainada el derecho va libre).
+    relaxed = dict(BASE)
+    relaxed.update(UNARMED_R)
+    base = {b: euler_q(pb[b].bone.matrix_local.to_3x3(), relaxed.get(b, (0, 0, 0))) for b in rm.MAP}
+    run = dict(frames=21, loop=True, relax_left=0.5)
+    run_u = dict(frames=21, loop=True, relax_both=0.6)
+    jobs = [
+        ("idle", P("sword and shield idle"), dict(frames=60, src_range=(0, 60), loop=True, relax_left=0.5)),
+        ("idle_u", P("sword and shield idle"), dict(frames=60, src_range=(0, 60), loop=True, relax_both=0.7)),
+        ("walk", P("sword and shield run"), run), ("run", P("sword and shield run"), run),
+        ("walk_u", P("sword and shield run"), run_u), ("run_u", P("sword and shield run"), run_u),
+        ("roll", M("Sprinting Forward Roll"), dict(frames=18, src_range=(2, 32))),
+        # combo: impacto alineado a 0,30 / 0,37 / 0,40 s (fotogramas 9 / 11 / 12)
+        ("attack_1", P("sword and shield attack (4)"), dict(frames=21, hit=(14, 9), relax_left=0.3)),
+        ("attack_2", P("sword and shield slash (5)"), dict(frames=24, hit=(18, 11), relax_left=0.3)),
+        ("attack_3", P("sword and shield slash"), dict(frames=28, src_range=(0, 40), hit=(18, 12), relax_left=0.3)),
+        ("block", P("sword and shield block idle"), dict(frames=30, src_range=(0, 40), loop=True)),
+        ("block_walk_f", P("sword and shield walk"), dict(frames=24, loop=True, upper_from=P("sword and shield block idle"))),
+        ("block_walk_b", P("sword and shield walk (2)"), dict(frames=24, loop=True, upper_from=P("sword and shield block idle"))),
+        ("block_strafe_l", P("sword and shield strafe (2)"), dict(frames=24, loop=True, upper_from=P("sword and shield block idle"))),
+        ("block_strafe_r", P("sword and shield strafe"), dict(frames=24, loop=True, upper_from=P("sword and shield block idle"))),
+        ("block_hit", P("sword and shield block"), dict(frames=14)),
+        ("hit", P("sword and shield impact"), dict(frames=15, relax_left=0.3)),
+        ("death", P("sword and shield death"), dict(frames=45)),
+        # Desenvainar = envainar al revés (Draw Sword 1 de Mixamo no saca la espada de la cadera).
+        ("draw", M("Sheath Sword 1"), dict(frames=12, src_range=(5, 36), reverse=True)),
+        ("sheathe", M("Sheath Sword 1"), dict(frames=24)),
+    ]
+    for name, path, kw in jobs:
+        old = bpy.data.actions.get(name)
+        if old:
+            for tr in list(armature.animation_data.nla_tracks):
+                if tr.name == name:
+                    armature.animation_data.nla_tracks.remove(tr)
+            bpy.data.actions.remove(old)
+        rm.bake(armature, path, name, base_rest=base, **kw)
+        print("Mixamo:", name)
+    # Momento en que la mano pasa más cerca de la empuñadura envainada (para cambiar la espada).
+    timings = {}
+    grip = Vector(SHEATH_GRIP)
+    for name in ("draw", "sheathe"):
+        armature.animation_data.action = bpy.data.actions[name]
+        best = None
+        n = int(bpy.data.actions[name].frame_range[1])
+        for f in range(n + 1):
+            bpy.context.scene.frame_set(f)
+            bpy.context.view_layer.update()
+            d = ((armature.matrix_world @ pb["sword"].matrix).translation - grip).length
+            if best is None or d < best[0]:
+                best = (d, f)
+        timings[name] = best[1] / FPS
+        print("Mixamo: %s agarra la vaina en %.3f s (a %.2f m)" % (name, best[1] / FPS, best[0]))
+    armature.animation_data.action = None
+    return timings
+
+
 def build_animations(armature):
     bpy.context.scene.render.fps = FPS
     armature.animation_data_create()
@@ -755,6 +825,8 @@ def build_animations(armature):
              block_step("block_strafe_l", "l"), block_step("block_strafe_r", "r")]
     for a in anims:
         bake(armature, a)
+    if os.path.isdir(MIXAMO_DIR):
+        apply_mixamo(armature)
     # dejar el esqueleto en reposo
     for p in armature.pose.bones:
         p.rotation_quaternion = (1, 0, 0, 0)

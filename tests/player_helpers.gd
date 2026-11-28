@@ -13,6 +13,11 @@ func setup_player(pos: Vector3 = Vector3.ZERO) -> CharacterBody3D:
 	return p
 
 
+## Empieza con la espada desenvainada (sin la espera de desenvainar).
+func draw_now(p: Node) -> void:
+	p.get_node("Model").set_sword_drawn_now(true)
+
+
 func hold(keys: Array, frames: int) -> void:
 	for k in keys:
 		press_key(k, true)

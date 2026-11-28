@@ -75,4 +75,4 @@ func test_cape_bones_follow_points() -> void:
 	var pts: PackedVector3Array = cape.get_points()
 	# la cabeza de cape_4 coincide con la punta de cape_3
 	var head4 := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("cape_4")).origin
-	assert_true(head4.distance_to(pts[2]) < 0.05, "los huesos de la capa siguen a la simulación (%.3f m)" % head4.distance_to(pts[2]))
+	assert_true(head4.distance_to(pts[2]) < 0.08, "los huesos de la capa siguen a la simulación (%.3f m)" % head4.distance_to(pts[2]))

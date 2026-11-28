@@ -3,7 +3,7 @@ extends CharacterBody3D
 ## Caballero jugador en tercera persona: entrada, estados y movimiento con físicas.
 ## La parte visual (modelo, animaciones, capa) vive en el nodo `Model` (KnightVisual).
 
-enum State { MOVE, ROLL, ATTACK, BLOCK }
+enum State { MOVE, ROLL, ATTACK, BLOCK, DEAD }
 
 ## Se emite en el instante de impacto de cada espadazo.
 signal attack_hit(index: int)
@@ -36,8 +36,12 @@ signal roll_finished
 @export var roll_cooldown: float = 0.8
 
 @export_group("Espada")
-@export var attack_duration: float = 0.5
-@export var attack_hit_time: float = 0.2
+## Momento del impacto de cada golpe del combo (s), alineado con sus animaciones (Mixamo).
+@export var attack_hit_times: PackedFloat32Array = [0.30, 0.3667, 0.40]
+## Duración de cada golpe del combo (s).
+@export var attack_durations: PackedFloat32Array = [0.70, 0.80, 0.9333]
+## Si la espada está envainada, tiempo que se tarda en desenvainar antes del primer golpe (s).
+@export var draw_lead_time: float = 0.3
 ## Tiempo tras terminar un golpe durante el que un clic encadena el siguiente.
 @export var combo_window: float = 0.35
 ## Avance hacia delante en cada golpe (m).
@@ -48,8 +52,8 @@ signal roll_finished
 @export var roll_buffer_time: float = 0.15
 ## Tiempo que se guarda un clic de ataque (p. ej. al final de una voltereta) (s).
 @export var attack_buffer_time: float = 0.2
-## Desde este momento del golpe, moverse corta la recuperación (s).
-@export var attack_cancel_time: float = 0.35
+## Tiempo tras el impacto a partir del que moverse corta la recuperación (s).
+@export var attack_cancel_after_hit: float = 0.15
 ## Segundos sin atacar ni bloquear tras los que envaina la espada.
 @export var sheathe_delay: float = 5.0
 
@@ -91,6 +95,9 @@ var _combo_window_left: float = 0.0
 ## Clics de ataque pendientes de encadenar (como mucho los golpes que quedan del combo).
 var _attacks_queued: int = 0
 var _hit_emitted: bool = false
+## Espera antes de empezar el golpe actual (desenvainar) y si ya ha empezado.
+var _attack_lead: float = 0.0
+var _swing_started: bool = true
 # Peticiones de la entrada, atendidas en el siguiente paso de física.
 var _want_jump: bool = false
 var _want_roll: bool = false
@@ -110,6 +117,7 @@ var _calm_time: float = 0.0
 func _ready() -> void:
 	add_to_group("player")
 	set_mouse_captured(true)
+	combat.died.connect(_on_died)
 	# La cámara sigue al caballero por su cuenta (con retardo), no rígidamente.
 	camera_pivot.top_level = true
 	camera_pivot.global_position = global_position + Vector3.UP * camera_height
@@ -165,6 +173,9 @@ func _physics_process(delta: float) -> void:
 		model.sheathe_sword()
 
 	match state:
+		State.DEAD:
+			velocity.x = move_toward(velocity.x, 0.0, ground_deceleration * delta)
+			velocity.z = move_toward(velocity.z, 0.0, ground_deceleration * delta)
 		State.MOVE:
 			_process_move(delta)
 		State.ROLL:
@@ -184,6 +195,11 @@ func _physics_process(delta: float) -> void:
 		model.play_land()
 	_update_model(delta)
 	_update_camera(delta)
+
+
+func _on_died() -> void:
+	_enter(State.DEAD)
+	model.play_death()
 
 
 func is_invulnerable() -> bool:
@@ -292,13 +308,21 @@ func _process_attack(delta: float) -> void:
 		model.play_locomotion()
 		return
 
+	var i := clampi(combo_index, 1, 3) - 1
+	var hit_time := _attack_lead + attack_hit_times[i]
+	var duration := _attack_lead + attack_durations[i]
+	if not _swing_started and _state_time >= _attack_lead:
+		_swing_started = true
+		model.play_attack(combo_index)
+
 	var forward := _model_forward()
-	var lunge := attack_step / attack_hit_time if _state_time < attack_hit_time else 0.0
+	var swinging := _state_time >= _attack_lead and _state_time < hit_time
+	var lunge := attack_step / attack_hit_times[i] if swinging else 0.0
 	var weight := clampf(acceleration * 2.0 * delta, 0.0, 1.0)
 	velocity.x = lerpf(velocity.x, forward.x * lunge, weight)
 	velocity.z = lerpf(velocity.z, forward.z * lunge, weight)
 
-	var past_hit := _state_time >= attack_hit_time
+	var past_hit := _state_time >= hit_time
 	if past_hit and not _hit_emitted:
 		_hit_emitted = true
 		attack_hit.emit(combo_index)
@@ -310,14 +334,14 @@ func _process_attack(delta: float) -> void:
 		_attacks_queued = mini(_attacks_queued + 1, 3 - combo_index)
 		_attack_buffer_left = 0.0  # el clic ya está en la cola: que no cuente dos veces
 
-	if _state_time >= attack_duration:
+	if _state_time >= duration:
 		if _attacks_queued > 0 and combo_index < 3:
 			var remaining := _attacks_queued - 1
 			_start_attack(combo_index + 1)
 			_attacks_queued = remaining
 		else:
 			_end_attack()
-	elif _state_time >= attack_cancel_time and _attacks_queued == 0 and _input_direction().length() > 0.1:
+	elif _state_time >= hit_time + attack_cancel_after_hit and _attacks_queued == 0 and _input_direction().length() > 0.1:
 		# Moverse corta la recuperación del golpe (ya ha pasado el impacto).
 		_end_attack()
 
@@ -347,8 +371,13 @@ func _start_attack(index: int) -> void:
 	_hit_emitted = false
 	_enter(State.ATTACK)
 	if index == 1 and not model.is_sword_drawn():
-		model.play_attack_draw()  # desenvaina cortando
+		# Primero desenvaina (solo la parte superior) y luego golpea.
+		model.draw_sword()
+		_attack_lead = draw_lead_time
+		_swing_started = false
 	else:
+		_attack_lead = 0.0
+		_swing_started = true
 		model.play_attack(index)
 
 

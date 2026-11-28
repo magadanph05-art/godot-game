@@ -44,7 +44,8 @@ Diseño completo: `docs/superpowers/specs/2026-11-28-oleadas-mejoras-design.md`.
 
 ## El caballero
 
-- Modelo, esqueleto y animaciones se generan con `tools/blender/build_knight.py`
+- Modelo y esqueleto se generan con `tools/blender/build_knight.py`; las animaciones son capturas de
+  movimiento de Mixamo (`tools/mixamo/`) trasladadas al caballero
   (ver `tools/blender/README.md`):
   ```bash
   blender -b -P tools/blender/build_knight.py

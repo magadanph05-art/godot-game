@@ -8,6 +8,8 @@ func _combat(p: Node) -> Node:
 
 
 func _still_enemy(kind: String, pos: Vector3) -> CharacterBody3D:
+	for pl in tree.get_nodes_in_group("player"):
+		draw_now(pl)
 	var e := spawn_enemy(kind, pos)
 	e.set_physics_process(false)
 	return e
@@ -26,7 +28,7 @@ func test_dano_multiplies_sword() -> void:
 	_combat(p).apply_upgrade("dano")
 	var e := _still_enemy("bruto", LANE + Vector3(0, 0, -1.3))
 	click()
-	await wait_physics(16)
+	await wait_physics(24)
 	assert_near(e.health.current, 150 - 23, 0.01, "Daño I: el primer golpe hace 23")
 
 
@@ -57,7 +59,7 @@ func test_robo_vida_heals_on_hit() -> void:
 	p.take_damage(50)
 	_still_enemy("bruto", LANE + Vector3(0, 0, -1.3))
 	click()
-	await wait_physics(16)
+	await wait_physics(24)
 	assert_near(player_health(p), 51, 0.01, "Robo de vida I: cura el 5 % de 20")
 
 
@@ -65,7 +67,7 @@ func test_onda_luz_on_third_hit() -> void:
 	var p := await setup_player(LANE)
 	_combat(p).apply_upgrade("onda_luz")
 	var far := _still_enemy("bruto", LANE + Vector3(0, 0, -6.5))
-	for f in 150:
+	for f in 200:
 		if f in [0, 15, 30]:
 			click()
 		await wait_physics(1)
@@ -77,7 +79,7 @@ func test_onda_luz_level3_also_second_hit() -> void:
 	for i in 3:
 		_combat(p).apply_upgrade("onda_luz")
 	var far := _still_enemy("jefe", LANE + Vector3(0, 0, -7.5))
-	for f in 150:
+	for f in 200:
 		if f in [0, 15]:
 			click()
 		await wait_physics(1)

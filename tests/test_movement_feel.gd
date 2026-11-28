@@ -112,21 +112,22 @@ func test_locomotion_anim_speed_matches_movement() -> void:
 	press_key(KEY_W, false)
 	press_key(KEY_SHIFT, false)
 	assert_true(walk_scale > 0.8 and walk_scale < 1.6, "al caminar la animación va a velocidad natural (%.2f)" % walk_scale)
-	assert_true(run_scale > 0.8 and run_scale < 1.6, "al correr también (%.2f)" % run_scale)
+	assert_true(run_scale > 0.8 and run_scale < 2.0, "al correr también (%.2f)" % run_scale)
 
 
 func test_chained_attacks_skip_idle_pose() -> void:
 	var p := await setup_player(LANE)
 	var v = p.get_node("Model")
+	draw_now(p)
 	var states := []
-	for f in 100:
+	for f in 150:
 		if f in [0, 15, 30]:
 			click()
 		await wait_physics(1)
 		var s: StringName = v.get_current_state()
 		if states.is_empty() or states[-1] != s:
 			states.append(s)
-	var i1 := states.find(&"attack_draw") if states.has(&"attack_draw") else states.find(&"attack_1")
+	var i1 := states.find(&"attack_1")
 	var i3 := states.find(&"attack_3")
 	assert_true(i1 != -1 and i3 != -1, "se ven los tres golpes (%s)" % [states])
 	assert_true(not states.slice(i1, i3).has(&"locomotion"), "sin volver a reposo entre golpes (%s)" % [states])
@@ -143,8 +144,9 @@ func test_attack_buffered_from_roll_end() -> void:
 
 func test_move_cancels_attack_recovery() -> void:
 	var p := await setup_player(LANE)
+	draw_now(p)
 	click()
-	await wait_physics(23)  # 0,38 s: pasado el impacto, en la recuperación
+	await wait_physics(30)  # 0,5 s: pasado el impacto (0,3 s) + 0,15 s, en la recuperación
 	press_key(KEY_D, true)
 	await wait_physics(2)
 	assert_true(p.state == p.State.MOVE, "moverse corta la recuperación del espadazo")

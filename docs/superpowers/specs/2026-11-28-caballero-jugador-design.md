@@ -196,3 +196,20 @@ Pedido por el usuario: la espada envainada hasta atacar, y ataques lo más human
   al torso; paso adelante con la pierna contraria. Pruebas: la hoja recorre un arco curvo
   (> 1 m, curvatura > 12 cm, giro > 70°) y en el impacto la mano está delante y la hoja al frente.
 - Las acciones urgentes (atacar, rodar, saltar) no esperan a que termine un fundido.
+
+## Ampliación: animaciones de captura de movimiento (Mixamo) (2026-11-28)
+
+Pedido por el usuario: movimiento como en Elden Ring. Las animaciones hechas por código se
+sustituyen por capturas de movimiento de Mixamo (descargadas por el usuario en `tools/mixamo/`),
+trasladadas al esqueleto del caballero por `tools/blender/retarget_mixamo.py`:
+
+- Por hueso: giro respecto al reposo en espacio del mundo, con corrección de la dirección en
+  reposo; en la mano, la hoja se alinea con el puño de Mixamo (meñique → índice). Sin
+  desplazamiento horizontal (lo hace el juego); la altura de cadera se escala.
+- Brazo izquierdo relajado parcialmente (el paquete es de espada y escudo); con la espada
+  envainada, ambos brazos.
+- Combo: impacto a 0,30 / 0,37 / 0,40 s y duración 0,7 / 0,8 / 0,93 s (más peso que antes).
+  Con la espada envainada el primer golpe espera 0,3 s a desenvainar.
+- Desenvainar = envainar al revés (la animación de Mixamo "Draw Sword 1" no sale de la cadera).
+- Nuevas: recibir golpe y golpe bloqueado (parte superior) y muerte del caballero (estado DEAD).
+- Saltos: siguen siendo los hechos por código.

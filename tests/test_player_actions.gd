@@ -7,6 +7,12 @@ func _forward(p: Node) -> Vector3:
 	return -p.get_node("Model").global_basis.z
 
 
+func _armed(pos: Vector3) -> CharacterBody3D:
+	var p := await setup_player(pos)
+	draw_now(p)
+	return p
+
+
 func _roll() -> void:
 	await hold([KEY_CTRL], 2)
 
@@ -111,52 +117,52 @@ func test_attack_faces_camera() -> void:
 
 
 func test_combo_chain() -> void:
-	var p := await setup_player(FREE_LANE)
+	var p := await _armed(FREE_LANE)
 	var seen: Array[int] = []
-	for i in 3:
+	for wait in [40, 46, 0]:
 		click()
 		await wait_physics(3)
 		seen.append(p.combo_index)
-		await wait_physics(30)  # termina el golpe; dentro de la ventana para encadenar
+		await wait_physics(wait)  # termina el golpe; dentro de la ventana para encadenar
 	assert_true(seen == [1, 2, 3], "tres clics encadenan 1, 2, 3 (obtenido %s)" % [seen])
 
 
 func test_combo_buffered_click_chains() -> void:
-	var p := await setup_player(FREE_LANE)
+	var p := await _armed(FREE_LANE)
 	click()
-	await wait_physics(18)  # 0,3 s: después del impacto, aún en el golpe 1
+	await wait_physics(24)  # 0,4 s: después del impacto, aún en el golpe 1
 	click()
-	await wait_physics(20)
+	await wait_physics(30)
 	assert_true(p.combo_index == 2 and p.state == p.State.ATTACK, "un clic durante el golpe encadena el siguiente (combo %d)" % p.combo_index)
 
 
 func test_combo_resets() -> void:
-	var p := await setup_player(FREE_LANE)
+	var p := await _armed(FREE_LANE)
 	click()
-	await wait_physics(30 + 40)  # termina el golpe y se pasa la ventana (0,35 s)
+	await wait_physics(42 + 30)  # termina el golpe (0,7 s) y se pasa la ventana (0,35 s)
 	click()
 	await wait_physics(3)
 	assert_true(p.combo_index == 1, "pasada la ventana el combo vuelve a 1 (es %d)" % p.combo_index)
 
 
 func test_attack_hit_signal() -> void:
-	var p := await setup_player(FREE_LANE)
+	var p := await _armed(FREE_LANE)
 	var hits: Array = []
 	p.attack_hit.connect(func(i): hits.append(i))
 	click()
-	await wait_physics(9)
-	assert_true(hits.is_empty(), "el impacto no llega antes de 0,2 s")
-	await wait_physics(6)
+	await wait_physics(15)
+	assert_true(hits.is_empty(), "el impacto no llega antes de 0,3 s")
+	await wait_physics(8)
 	assert_true(hits == [1], "attack_hit(1) se emite una vez en el impacto (obtenido %s)" % [hits])
 
 
 func test_roll_cancels_after_hit_only() -> void:
-	var p := await setup_player(FREE_LANE)
+	var p := await _armed(FREE_LANE)
 	click()
 	await wait_physics(4)  # antes del impacto
 	await _roll()
 	assert_true(p.state == p.State.ATTACK, "la voltereta no cancela el golpe antes del impacto")
-	await wait_physics(10)  # ya pasado el impacto
+	await wait_physics(20)  # ya pasado el impacto
 	await _roll()
 	assert_true(p.state == p.State.ROLL, "la voltereta cancela la recuperación del golpe")
 	assert_true(p.combo_index == 0, "rodar reinicia el combo")
@@ -219,7 +225,7 @@ func test_jump_and_land() -> void:
 
 
 func test_falling_interrupts_attack() -> void:
-	var p := await setup_player(Vector3(-4.3, 1, 0))  # al borde de la plataforma
+	var p := await _armed(Vector3(-4.3, 1, 0))  # al borde de la plataforma
 	p.get_node("CameraPivot").rotation.y = -PI / 2  # cámara hacia +X: el avance del golpe lo saca del borde
 	click()
 	await wait_physics(30)
@@ -228,9 +234,9 @@ func test_falling_interrupts_attack() -> void:
 
 
 func test_mashing_attack_reaches_third_hit() -> void:
-	var p := await setup_player(FREE_LANE)
+	var p := await _armed(FREE_LANE)
 	var best := 0
-	for f in 90:
+	for f in 130:
 		if f in [0, 15, 30]:
 			click()
 		await wait_physics(1)
@@ -239,10 +245,12 @@ func test_mashing_attack_reaches_third_hit() -> void:
 
 
 func test_roll_pressed_just_before_hit_is_buffered() -> void:
-	var p := await setup_player(FREE_LANE)
+	var p := await _armed(FREE_LANE)
 	click()
-	await wait_physics(6)  # 0,1 s: antes del impacto (0,2 s)
+	await wait_physics(12)  # 0,2 s: antes del impacto (0,3 s)
 	await _roll()
 	assert_true(p.state == p.State.ATTACK, "antes del impacto el golpe no se cancela")
 	await wait_physics(10)
 	assert_true(p.state == p.State.ROLL, "la voltereta pulsada poco antes del impacto se ejecuta al llegar al impacto")
+
+

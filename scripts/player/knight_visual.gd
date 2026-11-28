@@ -9,8 +9,9 @@ extends Node3D
 @export var run_anim_speed: float = 7.5
 @export var blend_time: float = 0.15
 ## Velocidad (m/s) a la que cada animación de paso no patina, según su zancada.
-@export var walk_natural_speed: float = 2.93
-@export var run_natural_speed: float = 4.89
+## (Carrera de Mixamo: 2,78 m en 0,7 s.)
+@export var walk_natural_speed: float = 3.97
+@export var run_natural_speed: float = 3.97
 ## Velocidad a la que los pasos en guardia no patinan.
 @export var block_natural_speed: float = 1.8
 
@@ -27,7 +28,7 @@ const ONE_SHOTS := {
 	&"attack_1": null,
 	&"attack_2": null,
 	&"attack_3": null,
-	&"attack_draw": null,
+	&"death": null,
 }
 
 ## Huesos de la parte superior (desenvainar/envainar se mezclan solo sobre ellos).
@@ -39,9 +40,9 @@ const SWORD_ARM_BONES := ["upper_arm_R", "forearm_R", "hand_R", "sword"]
 const SHEATH_GRIP := Vector3(-0.24, 0.98, -0.05)
 const SHEATH_DIR := Vector3(0.0, -0.8, 0.6)
 ## Momento en que la mano coge o suelta la espada en cada animación (s).
-const DRAW_SWITCH := 0.13
-const ATTACK_DRAW_SWITCH := 0.1
-const SHEATHE_SWITCH := 0.4
+## (Medidos al generar el modelo: cuándo pasa la mano por la empuñadura envainada.)
+const DRAW_SWITCH := 0.08
+const SHEATHE_SWITCH := 0.633
 
 @onready var animation_tree: AnimationTree = $AnimationTree
 
@@ -118,12 +119,28 @@ func sheathe_sword() -> void:
 	_schedule_switch("hips", SHEATHE_SWITCH)
 
 
-## Primer golpe con la espada envainada: la saca y corta en el mismo movimiento.
-func play_attack_draw() -> void:
-	_cancel_sheathe()
-	_go(&"attack_draw")
-	if not _drawn:
-		_schedule_switch("hand", ATTACK_DRAW_SWITCH)
+## Reacción a un golpe recibido (solo la parte superior).
+func play_hit() -> void:
+	if get_current_state() != &"death":
+		_play_upper(&"hit")
+
+
+## Golpe parado con la guardia (solo la parte superior).
+func play_block_hit() -> void:
+	_play_upper(&"block_hit")
+
+
+## Muerte: se queda en el suelo.
+func play_death() -> void:
+	animation_tree.set("parameters/upper/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+	_playback.start(&"death", true)
+
+
+## Pone la espada en la mano (o en la vaina) al instante, sin animación.
+func set_sword_drawn_now(drawn: bool) -> void:
+	_pending_switch = ""
+	_attach_sword(drawn)
+	_armed = 1.0 if drawn else 0.0
 
 
 func _schedule_switch(to: String, after: float) -> void:
@@ -181,7 +198,7 @@ func set_locomotion(horizontal_speed: float, on_floor: bool) -> void:
 	# Acelerar el paso según la velocidad real para que los pies no patinen.
 	var t := clampf((horizontal_speed - walk_anim_speed) / (run_anim_speed - walk_anim_speed), 0.0, 1.0)
 	var natural := lerpf(walk_natural_speed, run_natural_speed, t)
-	_time_scale = clampf(maxf(horizontal_speed, walk_anim_speed * 0.5) / natural, 0.7, 1.6)
+	_time_scale = clampf(maxf(horizontal_speed, walk_anim_speed * 0.5) / natural, 0.7, 1.95)
 	animation_tree.set("parameters/sm/locomotion/speed/scale", _time_scale)
 	if not on_floor and get_current_state() == &"locomotion":
 		_go(&"air")
@@ -266,7 +283,7 @@ func _add_sword_light(skeleton: Skeleton3D) -> void:
 
 
 ## Acciones que deben verse al instante aunque haya un fundido en curso.
-const URGENT := [&"attack_1", &"attack_2", &"attack_3", &"attack_draw", &"roll", &"jump_start"]
+const URGENT := [&"attack_1", &"attack_2", &"attack_3", &"roll", &"jump_start"]
 
 
 func _go(state: StringName) -> void:

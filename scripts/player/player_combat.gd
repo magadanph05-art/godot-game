@@ -76,6 +76,7 @@ func take_damage(amount: float, from: Vector3 = Vector3.INF) -> String:
 		if player.block_time <= parry_window:
 			blocked.emit(true)
 			_block_flash(true)
+			player.model.play_block_hit()
 			return "parried"
 		damage *= 1.0 - block_reduction
 		result = "blocked"
@@ -84,7 +85,13 @@ func take_damage(amount: float, from: Vector3 = Vector3.INF) -> String:
 	var armor := upgrade_level("armadura")
 	if armor > 0:
 		damage *= 1.0 - ARMOR[armor - 1]
-	return result if health.take_damage(damage) else "ignored"
+	if not health.take_damage(damage):
+		return "ignored"
+	if result == "blocked":
+		player.model.play_block_hit()
+	elif not health.is_dead():
+		player.model.play_hit()
+	return result
 
 
 func _faces(from: Vector3) -> bool:

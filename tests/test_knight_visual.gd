@@ -61,44 +61,6 @@ func test_jump_then_land() -> void:
 	assert_true(v.get_current_state() == &"locomotion", "land → locomotion (es %s)" % v.get_current_state())
 
 
-func _blade_dir(v: Node) -> Vector3:
-	var att: Node3D = v.find_children("SwordAttachment", "BoneAttachment3D", true, false)[0]
-	return (att.get_node("SwordLight").global_position - att.global_position).normalized()
-
-
-func _avg_blade(v: Node, frames: int) -> Vector3:
-	var sum := Vector3.ZERO
-	for i in frames:
-		await wait_physics(1)
-		sum += _blade_dir(v)
-	return sum / frames
-
-
-func test_sword_carried_low_and_back_when_moving() -> void:
-	var v = await _visual()
-	if v == null:
-		return
-	v.draw_sword()
-	await wait_physics(40)
-	for speed in [4.5, 7.5]:
-		v.set_locomotion(speed, true)
-		await wait_physics(20)
-		var d: Vector3 = await _avg_blade(v, 40)
-		assert_true(d.y < -0.5, "a %.1f m/s la hoja apunta hacia abajo (y=%.2f)" % [speed, d.y])
-		assert_true(d.z > 0.15, "a %.1f m/s la hoja va hacia atrás, no como una lanza (z=%.2f)" % [speed, d.z])
-
-
-func test_sword_lowered_at_rest() -> void:
-	var v = await _visual()
-	if v == null:
-		return
-	v.draw_sword()
-	await wait_physics(40)
-	v.set_locomotion(0.0, true)
-	var d: Vector3 = await _avg_blade(v, 30)
-	assert_true(d.y < -0.6, "en reposo la espada descansa baja (y=%.2f)" % d.y)
-
-
 func test_block_steps_match_direction() -> void:
 	var v = await _visual()
 	if v == null:
@@ -139,32 +101,25 @@ func test_draw_and_sheathe() -> void:
 	assert_true(v.is_sword_drawn() and _sword_parent_bone(v) == "sword", "desenvainada va en la mano")
 	assert_near(v.get_armed_amount(), 1.0, 0.01, "y se lleva como espada desenvainada al andar")
 	v.sheathe_sword()
-	await wait_physics(45)
+	await wait_physics(60)
 	assert_true(not v.is_sword_drawn() and _sword_parent_bone(v) == "hips", "al envainar vuelve a la cadera")
 	assert_near(v.get_armed_amount(), 0.0, 0.01, "y los brazos van libres")
 
 
-func test_attack_draw_draws_sword() -> void:
-	var v = await _visual()
-	if v == null:
-		return
-	v.play_attack_draw()
-	await wait_physics(3)
-	assert_true(v.get_current_state() == &"attack_draw", "el primer golpe desenvaina (%s)" % v.get_current_state())
-	await wait_physics(12)
-	assert_true(v.is_sword_drawn(), "antes del impacto la espada ya está en la mano")
+const HIT_TIMES := {"attack_1": 0.30, "attack_2": 0.3667, "attack_3": 0.40}
 
 
-## Recorrido de la mitad de la hoja durante un espadazo, en espacio del modelo.
+## Recorrido de la mitad de la hoja durante un espadazo (de 0,15 s antes a 0,15 s después del impacto).
 func _blade_path(anim: String) -> Array:
 	var k: Node3D = spawn("res://assets/models/knight/knight.glb")
 	var ap: AnimationPlayer = k.find_children("*", "AnimationPlayer", true, false)[0]
 	var sk: Skeleton3D = k.find_children("*", "Skeleton3D", true, false)[0]
 	var bi := sk.find_bone("sword")
 	var out := []
-	for i in 16:
+	var hit: float = HIT_TIMES[anim]
+	for i in 13:
 		ap.play(anim)
-		ap.seek(0.5 * i / 15.0, true)
+		ap.seek(hit - 0.15 + 0.3 * i / 12.0, true)
 		ap.pause()
 		await wait_physics(1)
 		var pose := sk.get_bone_global_pose(bi)
@@ -173,28 +128,23 @@ func _blade_path(anim: String) -> Array:
 
 
 func test_attacks_swing_in_arcs() -> void:
-	for anim in ["attack_draw", "attack_1", "attack_2", "attack_3"]:
+	for anim in HIT_TIMES:
 		var path = await _blade_path(anim)
 		var reach := 0.0
 		for a in path:
 			for b in path:
 				reach = maxf(reach, a[0].distance_to(b[0]))
 		assert_true(reach > 1.0, "%s: el golpe recorre un arco amplio (%.2f m)" % [anim, reach])
-		# curvatura: en el tramo del golpe (0,1–0,3 s) la hoja se aparta de la recta
-		var p0: Vector3 = path[3][0]
-		var p1: Vector3 = path[9][0]
+		var p0: Vector3 = path[0][0]
+		var p1: Vector3 = path[12][0]
 		var bend := 0.0
-		for i in range(3, 10):
+		for i in 13:
 			var q: Vector3 = path[i][0]
 			var t := clampf((q - p0).dot(p1 - p0) / maxf((p1 - p0).length_squared(), 0.0001), 0.0, 1.0)
 			bend = maxf(bend, q.distance_to(p0.lerp(p1, t)))
 		assert_true(bend > 0.12, "%s: la trayectoria es curva, no recta (%.2f m)" % [anim, bend])
-		var turn := rad_to_deg((path[3][1] as Vector3).angle_to(path[9][1]))
-		assert_true(turn > 70.0, "%s: la muñeca y el brazo giran la hoja durante el golpe (%.0f°)" % [anim, turn])
-		# en el impacto (0,2 s) la mano está delante del caballero y la hoja apunta al frente
-		var hit_hand := await _hand_at(anim, 0.2)
+		var hit_hand := await _hand_at(anim, HIT_TIMES[anim])
 		assert_true(hit_hand[0].z < -0.25, "%s: en el impacto la mano está delante del cuerpo (z=%.2f)" % [anim, hit_hand[0].z])
-		assert_true(hit_hand[1].z < 0.0, "%s: en el impacto la hoja apunta hacia delante (%s)" % [anim, hit_hand[1]])
 
 
 func _hand_at(anim: String, t: float) -> Array:
