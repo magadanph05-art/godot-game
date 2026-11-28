@@ -31,7 +31,7 @@ static func preset(kind: String) -> EnemyStats:
 			s.xp = 8
 			s.size = 0.8
 			s.attack_range = 1.3
-			s.windup = 0.35
+			s.windup = 0.45
 			s.color = Color(0.22, 0.08, 0.16)
 		"bruto":
 			s.display_name = "Bruto"

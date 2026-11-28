@@ -60,7 +60,7 @@ func _physics_process(delta: float) -> void:
 	while _aura_timer >= AURA_TICK:
 		_aura_timer -= AURA_TICK
 		for e in enemies_in_radius(player.global_position, AURA_RADIUS[lvl - 1]):
-			e.take_damage(AURA_DPS[lvl - 1] * AURA_TICK, Vector3.ZERO)
+			e.take_damage(AURA_DPS[lvl - 1] * AURA_TICK, Vector3.ZERO, false)
 
 
 func is_dead() -> bool:

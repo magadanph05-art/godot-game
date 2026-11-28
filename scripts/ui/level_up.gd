@@ -4,6 +4,9 @@ extends CanvasLayer
 signal chosen(id: String)
 
 var options: Array = []
+## Tiempo tras abrirse durante el que se ignoran clics y teclas (evita elegir sin leer).
+var input_lock: float = 0.4
+var _open_time: float = 0.0
 var _cards: HBoxContainer
 
 
@@ -34,6 +37,7 @@ func _ready() -> void:
 
 func open(new_options: Array, levels: Dictionary) -> void:
 	options = new_options
+	_open_time = 0.0
 	for c in _cards.get_children():
 		c.queue_free()
 	for i in options.size():
@@ -45,8 +49,13 @@ func close() -> void:
 	visible = false
 
 
+func _process(delta: float) -> void:
+	if visible:
+		_open_time += delta
+
+
 func choose(index: int) -> void:
-	if not visible or index < 0 or index >= options.size():
+	if not visible or index < 0 or index >= options.size() or _open_time < input_lock:
 		return
 	chosen.emit(options[index])
 

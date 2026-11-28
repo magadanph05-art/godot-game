@@ -13,6 +13,9 @@ var health: Health
 var _target: Node3D
 var _state_time := 0.0
 var _knockback := Vector3.ZERO
+# Rodeo de obstáculos: dirección lateral a seguir y tiempo restante.
+var _detour := Vector3.ZERO
+var _detour_left := 0.0
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _body_material: StandardMaterial3D
 var _visual: Node3D
@@ -44,12 +47,13 @@ func set_health_multiplier(multiplier: float) -> void:
 	health.current = health.max_health
 
 
-func take_damage(amount: float, knockback: Vector3) -> void:
+func take_damage(amount: float, knockback: Vector3, flash: bool = true) -> void:
 	if state == State.DEAD:
 		return
 	if health.take_damage(amount):
 		_knockback += knockback / maxf(stats.size, 1.0)
-		_flash(Color(1, 1, 1))
+		if flash:
+			_flash(Color(1, 1, 1))
 
 
 func _physics_process(delta: float) -> void:
@@ -76,7 +80,7 @@ func _physics_process(delta: float) -> void:
 				_enter(State.WINDUP)
 				_set_glow(true)
 			elif distance > 0.05:
-				move = to_target / distance * stats.speed
+				move = _steer(to_target / distance, delta) * stats.speed
 		State.WINDUP:
 			_visual.scale = Vector3.ONE * lerpf(1.0, 0.88, clampf(_state_time / stats.windup, 0.0, 1.0))
 			if _state_time >= stats.windup:
@@ -96,6 +100,29 @@ func _physics_process(delta: float) -> void:
 	velocity.z = move.z + _knockback.z
 	_knockback = _knockback.lerp(Vector3.ZERO, clampf(8.0 * delta, 0.0, 1.0))
 	move_and_slide()
+
+
+## Dirección de avance: hacia el jugador, o rodeando el obstáculo con el que se ha chocado.
+func _steer(desired: Vector3, delta: float) -> Vector3:
+	_detour_left -= delta
+	for i in get_slide_collision_count():
+		var col := get_slide_collision(i)
+		var n := col.get_normal()
+		if absf(n.y) > 0.5 or not (col.get_collider() is StaticBody3D):
+			continue  # suelo, u otros personajes (se apartan solos)
+		n.y = 0.0
+		n = n.normalized()
+		if n.dot(desired) > -0.2:
+			continue  # el obstáculo no está en el camino
+		if _detour_left <= 0.0:
+			var side := Vector3(n.z, 0.0, -n.x)
+			if side.dot(desired) < 0.0 or (absf(side.dot(desired)) < 0.05 and get_instance_id() % 2 == 0):
+				side = -side
+			_detour = side
+		_detour_left = 0.4
+	if _detour_left > 0.0:
+		return (_detour + desired * 0.25).normalized()
+	return desired
 
 
 func _strike(distance: float) -> void:

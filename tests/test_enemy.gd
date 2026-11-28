@@ -61,3 +61,36 @@ func test_health_multiplier() -> void:
 	var e := spawn_enemy("esbirro", LANE + Vector3(0, 0, -6))
 	e.set_health_multiplier(1.5)
 	assert_near(e.health.max_health, 60, 0.01, "la vida escala con el multiplicador de oleada")
+
+
+func test_corredor_warning_long_enough() -> void:
+	for kind in ["esbirro", "corredor", "bruto", "jefe"]:
+		assert_true(EnemyStats.preset(kind).windup >= 0.45, "%s avisa al menos 0,45 s antes de golpear" % kind)
+
+
+func test_enemy_gets_around_pillar() -> void:
+	var main := spawn("res://scenes/main.tscn")
+	await wait_physics(2)
+	main.get_node("Game/WaveManager").set_physics_process(false)
+	var p: CharacterBody3D = main.get_node("Player")
+	p.global_position = Vector3(8, 0, 7.6)  # detrás de la columna (8, 0, 6)
+	var e := spawn_enemy("esbirro", Vector3(8.05, 0, 0))  # la línea recta choca con la columna
+	var reached := false
+	for i in 420:
+		await wait_physics(1)
+		if e.state == e.State.WINDUP or flat_distance(e.global_position, p.global_position) < e.stats.attack_range:
+			reached = true
+			break
+	assert_true(reached, "el enemigo rodea la columna y llega al jugador (está en %s)" % e.global_position)
+
+
+func test_aura_does_not_hide_warning() -> void:
+	var p := await setup_player(LANE)
+	p.get_node("Combat").apply_upgrade("aura")
+	var e := spawn_enemy("bruto", LANE + Vector3(0, 0, -1.8))
+	var whitened := 0
+	for i in 60:
+		await wait_physics(1)
+		if e._body_material.albedo_color != e.stats.color:
+			whitened += 1
+	assert_true(whitened == 0, "el daño del aura no hace parpadear al enemigo (%d fotogramas)" % whitened)

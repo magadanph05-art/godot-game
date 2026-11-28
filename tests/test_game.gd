@@ -28,10 +28,24 @@ func test_level_up_pauses_and_offers_three() -> void:
 	assert_true(opts[0] != opts[1] and opts[1] != opts[2] and opts[0] != opts[2], "las 3 son distintas")
 
 
-func test_choose_upgrade_applies_and_unpauses() -> void:
+func test_level_up_ignores_immediate_clicks() -> void:
 	var main = await start_game()
 	game(main).add_xp(40)
 	await wait_physics(2)
+	var ui = main.get_node("LevelUp")
+	ui.choose(1)  # un clic que venía del combo
+	await wait_physics(2)
+	assert_true(tree.paused and ui.visible, "un clic justo al abrir no elige ninguna mejora")
+	await wait_physics(30)
+	ui.choose(1)
+	await wait_physics(2)
+	assert_true(not tree.paused, "pasado un momento ya se puede elegir")
+
+
+func test_choose_upgrade_applies_and_unpauses() -> void:
+	var main = await start_game()
+	game(main).add_xp(40)
+	await wait_physics(30)
 	var ui = main.get_node("LevelUp")
 	var chosen: String = ui.options[0]
 	ui.choose(0)
@@ -44,7 +58,7 @@ func test_choose_upgrade_applies_and_unpauses() -> void:
 func test_keys_choose_upgrade() -> void:
 	var main = await start_game()
 	game(main).add_xp(40)
-	await wait_physics(2)
+	await wait_physics(30)
 	var chosen: String = main.get_node("LevelUp").options[1]
 	press_key(KEY_2, true)
 	press_key(KEY_2, false)
@@ -58,9 +72,11 @@ func test_multiple_level_ups_chain() -> void:
 	await wait_physics(2)
 	assert_true(game(main).level == 3, "100 exp sube dos niveles")
 	var ui = main.get_node("LevelUp")
+	await wait_physics(30)
 	ui.choose(0)
 	await wait_physics(2)
 	assert_true(tree.paused and ui.visible, "queda una segunda elección pendiente")
+	await wait_physics(30)
 	ui.choose(0)
 	await wait_physics(2)
 	assert_true(not tree.paused, "tras elegir las dos se reanuda")
