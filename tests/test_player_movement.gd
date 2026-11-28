@@ -75,7 +75,7 @@ func test_walks_up_ramp() -> void:
 func test_camera_not_in_wall() -> void:
 	var p := await setup_player(Vector3(0, 0, 7.0))  # la pared ocupa z ∈ [7,75, 8,25], detrás de la cámara
 	await wait_physics(20)
-	var cam: Camera3D = p.get_node("CameraPivot/SpringArm3D/Camera3D")
+	var cam: Camera3D = p.get_node("CameraPivot/Camera3D")
 	assert_true(cam.global_position.z <= 7.65, "la cámara no debe atravesar la pared (z=%.2f)" % cam.global_position.z)
 
 
@@ -110,7 +110,7 @@ func test_recapture_click_no_attack() -> void:
 
 func test_camera_wall_on_right_shoulder() -> void:
 	var p := await setup_player(Vector3(0, 0, 7.4))  # pegado a la pared (z ∈ [7,75, 8,25]) por su derecha
-	var cam: Camera3D = p.get_node("CameraPivot/SpringArm3D/Camera3D")
+	var cam: Camera3D = p.get_node("CameraPivot/Camera3D")
 	for yaw in [-PI / 2, -PI / 2 + 0.3]:
 		p.get_node("CameraPivot").rotation.y = yaw  # la cámara mira a +X; su derecha es la pared
 		await wait_physics(10)

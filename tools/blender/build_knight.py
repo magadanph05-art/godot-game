@@ -558,8 +558,10 @@ def build_animations(armature):
     bpy.context.scene.render.fps = FPS
     armature.animation_data_create()
     anims = [anim_idle(),
-             gait("walk", 30, stride=28, knee=40, lean=-4, bob=0.025, arm=18, twist=6),
-             gait("run", 21, stride=48, knee=85, lean=-14, bob=0.045, arm=35, twist=10),
+             # Zancadas calculadas para velocidades naturales ≈3,2 m/s (walk) y ≈4,9 m/s (run):
+             # velocidad ≈ 4 · 0,85 m · sen(zancada) / duración.
+             gait("walk", 22, stride=45, knee=55, lean=-6, bob=0.03, arm=22, twist=7),
+             gait("run", 18, stride=60, knee=95, lean=-15, bob=0.05, arm=38, twist=10),
              anim_roll(), anim_jump_start(), anim_air(), anim_land(), *anim_attacks(), anim_block()]
     for a in anims:
         bake(armature, a)

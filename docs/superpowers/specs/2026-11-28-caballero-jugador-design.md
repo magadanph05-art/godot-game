@@ -148,3 +148,20 @@ revisión visual con capturas en cada paso.
 - Valores finos de velocidades, tiempos, curvas y sensibilidad de cámara.
 - Detalles decorativos menores de la armadura dentro de la paleta y el estilo.
 - Si el sombreado es plano o suavizado por partes.
+
+## Ampliación: movimiento fluido (2026-11-28)
+
+Pedido por el usuario: que el movimiento no se sienta tosco (giros/arranques, cámara, animaciones
+y combate encadenado). Decisiones de Claude:
+
+- Aceleración 40 m/s² y frenada 60 m/s² separadas (media vuelta: ambas); 10 m/s² en el aire.
+- Giro del modelo más rápido (16/s) e inclinación lateral de hasta 10° al girar corriendo.
+- Cámara: el pivote sigue al caballero con retardo exponencial (20/s); la distancia se acorta al
+  instante ante una pared y vuelve a 5 m/s; FOV 70° → 78° al correr. La cámara ya no es hija del
+  `SpringArm3D` (este solo mide la distancia libre).
+- Animaciones: zancadas más largas (walk 0,73 s, run 0,6 s) y escala de tiempo según la velocidad
+  real (nodo `TimeScale`) para que los pies patinen menos; fundidos de 0,15 s; los espadazos ya no
+  vuelven solos a `locomotion` (lo decide el controlador), así un combo no pasa por la pose de reposo.
+- Combate: búfer de ataque de 0,2 s (un clic al final de la voltereta ataca al terminarla); moverse
+  corta la recuperación del golpe desde 0,35 s; salto con margen tras salir de un borde (0,12 s) y
+  búfer de salto antes de aterrizar (0,12 s).

@@ -6,7 +6,10 @@ extends Node3D
 ## Velocidades (m/s) a las que encajan las animaciones de caminar y correr.
 @export var walk_anim_speed: float = 4.5
 @export var run_anim_speed: float = 7.5
-@export var blend_time: float = 0.1
+@export var blend_time: float = 0.15
+## Velocidad (m/s) a la que cada animación de paso no patina, según su zancada.
+@export var walk_natural_speed: float = 3.28
+@export var run_natural_speed: float = 4.9
 
 @export_group("Brillo de la espada")
 @export var sword_light_color: Color = Color(1.0, 0.86, 0.5)
@@ -14,13 +17,13 @@ extends Node3D
 @export var sword_light_range: float = 1.5
 
 const ONE_SHOTS := {
-	# estado: estado al que pasa al terminar
+	# estado: estado al que pasa solo al terminar (null = lo decide el controlador)
 	&"roll": &"locomotion",
 	&"land": &"locomotion",
 	&"jump_start": &"air",
-	&"attack_1": &"locomotion",
-	&"attack_2": &"locomotion",
-	&"attack_3": &"locomotion",
+	&"attack_1": null,
+	&"attack_2": null,
+	&"attack_3": null,
 }
 
 @onready var animation_tree: AnimationTree = $AnimationTree
@@ -45,8 +48,16 @@ func _ready() -> void:
 		_add_sword_light(skeletons[0])
 
 
+var _time_scale: float = 1.0
+
+
 func set_locomotion(horizontal_speed: float, on_floor: bool) -> void:
-	animation_tree.set("parameters/locomotion/blend_position", horizontal_speed)
+	animation_tree.set("parameters/locomotion/blend/blend_position", horizontal_speed)
+	# Acelerar el paso según la velocidad real para que los pies no patinen.
+	var t := clampf((horizontal_speed - walk_anim_speed) / (run_anim_speed - walk_anim_speed), 0.0, 1.0)
+	var natural := lerpf(walk_natural_speed, run_natural_speed, t)
+	_time_scale = clampf(maxf(horizontal_speed, walk_anim_speed * 0.5) / natural, 0.7, 1.6)
+	animation_tree.set("parameters/locomotion/speed/scale", _time_scale)
 	if not on_floor and get_current_state() == &"locomotion":
 		_go(&"air")
 
@@ -56,6 +67,16 @@ func set_blocking(blocking: bool) -> void:
 	if blocking and get_current_state() != &"block":
 		_go(&"block")
 	elif not blocking and get_current_state() == &"block":
+		_go(&"locomotion")
+
+
+func get_locomotion_time_scale() -> float:
+	return _time_scale
+
+
+## Vuelve a andar/correr (tras un espadazo; los espadazos no vuelven solos).
+func play_locomotion() -> void:
+	if get_current_state() != &"locomotion":
 		_go(&"locomotion")
 
 
@@ -103,13 +124,18 @@ func _go(state: StringName) -> void:
 func _build_state_machine() -> AnimationNodeStateMachine:
 	var sm := AnimationNodeStateMachine.new()
 
-	var loco := AnimationNodeBlendSpace1D.new()
+	var space := AnimationNodeBlendSpace1D.new()
 	for point in [[&"idle", 0.0], [&"walk", walk_anim_speed], [&"run", run_anim_speed]]:
 		var clip := AnimationNodeAnimation.new()
 		clip.animation = point[0]
-		loco.add_blend_point(clip, point[1])
-	loco.min_space = 0.0
-	loco.max_space = run_anim_speed
+		space.add_blend_point(clip, point[1])
+	space.min_space = 0.0
+	space.max_space = run_anim_speed
+	var loco := AnimationNodeBlendTree.new()
+	loco.add_node(&"blend", space)
+	loco.add_node(&"speed", AnimationNodeTimeScale.new())
+	loco.connect_node(&"speed", 0, &"blend")
+	loco.connect_node(&"output", 0, &"speed")
 	sm.add_node(&"locomotion", loco)
 
 	for state in [&"air", &"block"] + ONE_SHOTS.keys():
