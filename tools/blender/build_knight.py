@@ -766,7 +766,8 @@ def apply_mixamo(armature):
         ("roll", M("Sprinting Forward Roll"), dict(frames=18, src_range=(2, 32))),
         # combo: impacto alineado a 0,30 / 0,37 / 0,40 s (fotogramas 9 / 11 / 12)
         ("attack_1", P("sword and shield attack (4)"), dict(frames=21, hit=(14, 9), relax_left=0.3)),
-        ("attack_2", P("sword and shield slash (5)"), dict(frames=24, hit=(18, 11), relax_left=0.3)),
+        # (slash (5) se agachaba casi hasta el suelo: el usuario prefiere golpes de pie)
+        ("attack_2", P("sword and shield slash (3)"), dict(frames=24, hit=(25, 11), relax_left=0.3)),
         ("attack_3", P("sword and shield slash"), dict(frames=28, src_range=(0, 40), hit=(18, 12), relax_left=0.3)),
         ("block", P("sword and shield block idle"), dict(frames=30, src_range=(0, 40), loop=True)),
         ("block_walk_f", P("sword and shield walk"), dict(frames=24, loop=True, upper_from=P("sword and shield block idle"))),
