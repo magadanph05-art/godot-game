@@ -58,10 +58,11 @@ class Source:
         self.f0, self.f1 = int(self.action.frame_range[0]), int(self.action.frame_range[1])
 
     def remove(self):
-        act = self.action
         bpy.data.objects.remove(self.arm)
-        if act and act.users == 0:
-            bpy.data.actions.remove(act)
+        # el importador de FBX puede crear varias acciones por archivo: quitarlas todas
+        for act in list(bpy.data.actions):
+            if act.name.startswith("Armature|") or "mixamo" in act.name.lower():
+                bpy.data.actions.remove(act)
 
     def rest(self, b):
         return self.arm.matrix_world @ self.arm.data.bones[PRE + b].matrix_local
