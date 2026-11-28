@@ -106,3 +106,12 @@ func test_recapture_click_no_attack() -> void:
 	await wait_physics(3)
 	assert_true(p.mouse_captured, "el clic debe recapturar el ratón")
 	assert_true(p.state == p.State.MOVE, "el clic de recaptura no debe atacar")
+
+
+func test_camera_wall_on_right_shoulder() -> void:
+	var p := await setup_player(Vector3(0, 0, 7.4))  # pegado a la pared (z ∈ [7,75, 8,25]) por su derecha
+	var cam: Camera3D = p.get_node("CameraPivot/SpringArm3D/Camera3D")
+	for yaw in [-PI / 2, -PI / 2 + 0.3]:
+		p.get_node("CameraPivot").rotation.y = yaw  # la cámara mira a +X; su derecha es la pared
+		await wait_physics(10)
+		assert_true(cam.global_position.z <= 7.65, "con la pared a la derecha la cámara no entra en ella (yaw %.2f, z=%.2f)" % [yaw, cam.global_position.z])

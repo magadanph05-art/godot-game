@@ -29,6 +29,8 @@ signal attack_hit(index: int)
 @export var combo_window: float = 0.35
 ## Avance hacia delante en cada golpe (m).
 @export var attack_step: float = 0.6
+## Tiempo que se guarda una voltereta pulsada antes de poder hacerse (s).
+@export var roll_buffer_time: float = 0.15
 
 @export_group("Cámara")
 @export var mouse_sensitivity: float = 0.002
@@ -48,11 +50,13 @@ var _state_time: float = 0.0
 var _roll_direction: Vector3 = Vector3.FORWARD
 var _roll_cooldown_left: float = 0.0
 var _combo_window_left: float = 0.0
-var _attack_queued: bool = false
+## Clics de ataque pendientes de encadenar (como mucho los golpes que quedan del combo).
+var _attacks_queued: int = 0
 var _hit_emitted: bool = false
 # Peticiones de la entrada, atendidas en el siguiente paso de física.
 var _want_jump: bool = false
 var _want_roll: bool = false
+var _roll_buffer_left: float = 0.0
 var _want_attack: bool = false
 
 
@@ -72,6 +76,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_want_attack = true
 	elif event.is_action_pressed("roll"):
 		_want_roll = true
+		_roll_buffer_left = roll_buffer_time
 	elif event.is_action_pressed("jump"):
 		_want_jump = true
 	elif event is InputEventMouseMotion and mouse_captured:
@@ -85,6 +90,8 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= _gravity * delta
 	_roll_cooldown_left = maxf(_roll_cooldown_left - delta, 0.0)
 	_state_time += delta
+	_want_roll = _want_roll or _roll_buffer_left > 0.0
+	_roll_buffer_left = maxf(_roll_buffer_left - delta, 0.0)
 
 	match state:
 		State.MOVE:
@@ -165,23 +172,27 @@ func _process_attack(delta: float) -> void:
 	if past_hit and _want_roll and _roll_cooldown_left == 0.0:
 		_start_roll()
 		return
-	if past_hit and _want_attack:
-		_attack_queued = true
+	if _want_attack:
+		# Un clic en cualquier momento del golpe encadena el siguiente al terminar.
+		_attacks_queued = mini(_attacks_queued + 1, 3 - combo_index)
 
 	if _state_time >= attack_duration:
-		if _attack_queued and combo_index < 3:
+		if _attacks_queued > 0 and combo_index < 3:
+			var remaining := _attacks_queued - 1
 			_start_attack(combo_index + 1)
+			_attacks_queued = remaining
 		else:
 			state = State.MOVE
 			_combo_window_left = combo_window
 
 
 func _start_roll() -> void:
+	_roll_buffer_left = 0.0
 	var direction := _input_direction()
 	_roll_direction = direction.normalized() if direction.length() > 0.1 else _model_forward()
 	model.rotation.y = atan2(-_roll_direction.x, -_roll_direction.z)
 	combo_index = 0
-	_attack_queued = false
+	_attacks_queued = 0
 	_enter(State.ROLL)
 	model.play_roll()
 
@@ -190,7 +201,7 @@ func _start_attack(index: int) -> void:
 	var forward := get_camera_forward()
 	model.rotation.y = atan2(-forward.x, -forward.z)
 	combo_index = index
-	_attack_queued = false
+	_attacks_queued = 0
 	_hit_emitted = false
 	_enter(State.ATTACK)
 	model.play_attack(index)

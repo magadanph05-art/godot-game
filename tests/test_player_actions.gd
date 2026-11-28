@@ -225,3 +225,24 @@ func test_falling_interrupts_attack() -> void:
 	await wait_physics(30)
 	assert_true(p.state == p.State.MOVE, "caerse durante el golpe lo interrumpe (estado %s)" % p.state)
 	assert_true(p.global_position.y < 0.9, "está cayendo o en el suelo (y=%.2f)" % p.global_position.y)
+
+
+func test_mashing_attack_reaches_third_hit() -> void:
+	var p := await setup_player(FREE_LANE)
+	var best := 0
+	for f in 90:
+		if f in [0, 15, 30]:
+			click()
+		await wait_physics(1)
+		best = maxi(best, p.combo_index)
+	assert_true(best == 3, "machacar el clic (0; 0,25; 0,5 s) llega al tercer golpe (llegó a %d)" % best)
+
+
+func test_roll_pressed_just_before_hit_is_buffered() -> void:
+	var p := await setup_player(FREE_LANE)
+	click()
+	await wait_physics(6)  # 0,1 s: antes del impacto (0,2 s)
+	await _roll()
+	assert_true(p.state == p.State.ATTACK, "antes del impacto el golpe no se cancela")
+	await wait_physics(10)
+	assert_true(p.state == p.State.ROLL, "la voltereta pulsada poco antes del impacto se ejecuta al llegar al impacto")
