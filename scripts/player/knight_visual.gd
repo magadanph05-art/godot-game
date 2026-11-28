@@ -20,6 +20,9 @@ const ONE_SHOTS := {
 
 @onready var animation_tree: AnimationTree = $AnimationTree
 
+## Simulación de la capa (se crea en _ready dentro del Skeleton3D del modelo).
+var cape: CapeSimulator
+
 var _playback: AnimationNodeStateMachinePlayback
 
 
@@ -29,6 +32,11 @@ func _ready() -> void:
 	animation_tree.active = true
 	_playback = animation_tree.get("parameters/playback")
 	_playback.start(&"locomotion")
+	var skeletons := find_children("*", "Skeleton3D", true, false)
+	if not skeletons.is_empty():
+		cape = CapeSimulator.new()
+		cape.name = "CapeSimulator"
+		skeletons[0].add_child(cape)
 
 
 func set_locomotion(horizontal_speed: float, on_floor: bool) -> void:
