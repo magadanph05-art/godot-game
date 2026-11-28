@@ -431,31 +431,51 @@ def bake(armature, anim):
     armature.animation_data.action = None
 
 
+# Cómo se lleva la espada al moverse: baja y hacia atrás, con el codo casi estirado
+# (se suma a BASE). En reposo descansa baja, apuntando al suelo por delante.
+SWORD_CARRY = {"upper_arm_R": (0, -8, 0), "forearm_R": (-22, 0, 0), "hand_R": (-70, 0, 0)}
+SWORD_REST = {"forearm_R": (-12, 0, 0), "hand_R": (-35, 0, 0)}
+
+
 def anim_idle():
     a = Anim("idle", 60, True)
     for f, k in ((0, 0.0), (30, 1.0)):
-        a.r(f, chest=(-2 * k, 0, 0), head=(2 * k, 0, 0), spine=(0, 0, 0))
+        a.r(f, chest=(-2 * k, 0, 0), head=(2 * k, 0, 0), spine=(0, 0, 0),
+            hips=(0, 1.5 * k - 0.75, 0))  # leve cambio del peso de una pierna a otra
         a.rs(f, sides("upper_arm_R", (2 * k, 0, 0)))
-        a.l(f, "hips", (0, 0, -0.008 * k))
+        a.rs(f, {b: add(v, (2 * k, 0, 0)) if b == "forearm_R" else v for b, v in SWORD_REST.items()})
+        a.l(f, "hips", (0.006 * (k - 0.5), 0, -0.008 * k))
     return a
 
 
 def gait(name, frames, stride, knee, lean, bob, arm, twist):
+    """Ciclo de paso con apoyo de talón, despegue de punta, balanceo de cadera,
+    contrarrotación de hombros y la espada llevada baja hacia atrás."""
     a = Anim(name, frames, True)
     h = frames // 2
     for f, phase in ((0, 1), (h // 2, 0), (h, -1), (h + h // 2, 0)):
-        # phase 1: pierna derecha delante; phase -1: izquierda delante
+        # phase 1: pierna derecha delante; phase -1: izquierda delante; 0: paso intermedio
+        lead_R = phase == 1
+        lead_L = phase == -1
         a.r(f,
             thigh_R=(stride * phase, 0, 0), thigh_L=(-stride * phase, 0, 0),
-            shin_R=(-knee * (1 if phase == -1 else 0.15), 0, 0), shin_L=(-knee * (1 if phase == 1 else 0.15), 0, 0),
-            foot_R=(10 * phase, 0, 0), foot_L=(-10 * phase, 0, 0),
-            upper_arm_R=(-arm * 0.4 * phase, 0, 0), upper_arm_L=(arm * phase, 0, 0),
+            shin_R=(-knee * (1 if lead_L else 0.12), 0, 0), shin_L=(-knee * (1 if lead_R else 0.12), 0, 0),
+            # talón al apoyar (punta arriba) y punta al despegar
+            foot_R=(16 if lead_R else (-22 if lead_L else 0), 0, 0),
+            foot_L=(16 if lead_L else (-22 if lead_R else 0), 0, 0),
+            upper_arm_L=(arm * phase, 0, 0),
+            forearm_L=(12 * max(phase, 0) + 4, 0, 0),
+            upper_arm_R=add(SWORD_CARRY["upper_arm_R"], (-arm * 0.45 * phase, 0, 0)),
+            forearm_R=add(SWORD_CARRY["forearm_R"], (6 * max(-phase, 0), 0, 0)),
+            hand_R=add(SWORD_CARRY["hand_R"], (-6 * phase, 0, 0)),
             spine=(lean * 0.5, 0, twist * phase), chest=(lean * 0.5, 0, twist * phase),
             hips=(0, 0, -twist * phase * 0.8), head=(-lean, 0, -twist * phase))
         a.l(f, "hips", (0, 0, -bob if phase != 0 else 0.0))
-    # en el paso intermedio la pierna que avanza dobla la rodilla
-    a.r(h // 2, shin_L=(-knee * 1.1, 0, 0), shin_R=(-knee * 0.1, 0, 0))
-    a.r(h + h // 2, shin_R=(-knee * 1.1, 0, 0), shin_L=(-knee * 0.1, 0, 0))
+    # paso intermedio: la pierna que avanza dobla la rodilla; la cadera cae del lado que vuela
+    a.r(h // 2, shin_L=(-knee * 1.1, 0, 0), shin_R=(-knee * 0.08, 0, 0), hips=(0, 3, 0))
+    a.r(h + h // 2, shin_R=(-knee * 1.1, 0, 0), shin_L=(-knee * 0.08, 0, 0), hips=(0, -3, 0))
+    a.l(h // 2, "hips", (0.015, 0, 0.0))
+    a.l(h + h // 2, "hips", (-0.015, 0, 0.0))
     return a
 
 
@@ -542,15 +562,56 @@ def anim_attacks():
     return [a1, a2, a3]
 
 
+# Guardia: espada cruzada delante del cuerpo (se suma a BASE).
+GUARD = {"chest": (-8, 0, -12), "spine": (-4, 0, -4), "head": (5, 0, 8),
+         "upper_arm_R": (70, 0, 45), "forearm_R": (35, 0, 0), "hand_R": (10, 90, 0),
+         "upper_arm_L": (65, 0, -40), "forearm_L": (55, 0, 0)}
+
+
 def anim_block():
-    """Guardia: espada cruzada delante del cuerpo, piernas firmes (bucle)."""
+    """Guardia quieta: piernas firmes (bucle)."""
     a = Anim("block", 30, True)
     for f, k in ((0, 0.0), (15, 1.0)):
-        a.r(f, chest=(-8 - 2 * k, 0, -12), spine=(-4, 0, -4), head=(5, 0, 8),
-            upper_arm_R=(70, 0, 45), forearm_R=(35, 0, 0), hand_R=(10, 90, 0),
-            upper_arm_L=(65, 0, -40), forearm_L=(55, 0, 0),
+        a.rs(f, GUARD)
+        a.r(f, chest=add(GUARD["chest"], (-2 * k, 0, 0)),
             thigh_R=(-12, 0, 0), shin_R=(-15, 0, 0), thigh_L=(22, 0, 0), shin_L=(-25, 0, 0))
         a.l(f, "hips", (0, 0, -0.06 - 0.01 * k))
+    return a
+
+
+def block_step(name, direction):
+    """Pasos cortos en guardia (0,8 s, ≈1,8 m/s): 'f' delante, 'b' atrás, 'l'/'r' de lado."""
+    a = Anim(name, 24, True)
+    if direction in ("f", "b"):
+        stride, knee = 25, 35
+        sign = 1 if direction == "f" else -1
+        for f, phase in ((0, 1), (6, 0), (12, -1), (18, 0)):
+            ph = phase * sign
+            a.rs(f, GUARD)
+            a.r(f, thigh_R=(stride * ph, 0, 0), thigh_L=(-stride * ph, 0, 0),
+                shin_R=(-knee * (1 if ph == -1 else 0.2), 0, 0), shin_L=(-knee * (1 if ph == 1 else 0.2), 0, 0),
+                foot_R=(10 * ph, 0, 0), foot_L=(-10 * ph, 0, 0))
+            a.l(f, "hips", (0, 0, -0.07 if phase != 0 else -0.05))
+        a.r(6, shin_L=(-knee * 1.2, 0, 0))
+        a.r(18, shin_R=(-knee * 1.2, 0, 0))
+        return a
+    # De lado: abre la pierna del lado al que va (levantándola) y luego junta la otra.
+    s = 1 if direction == "r" else -1
+    lead, trail = ("R", "L") if s == 1 else ("L", "R")
+    # +Y en un muslo que cuelga lleva el pie hacia la izquierda del personaje (−X).
+    out = -22 * s
+    keys = {
+        0: {lead: (0, 0, 0, 0), trail: (0, 0, 0, 0)},
+        6: {lead: (12, out * 0.8, -30, 0), trail: (0, -out * 0.3, -8, 0)},
+        12: {lead: (0, out * 0.5, -10, 0), trail: (0, -out * 0.5, -10, 0)},
+        18: {lead: (0, out * 0.1, -8, 0), trail: (12, out * 0.2, -30, 0)},
+    }
+    for f, legs in keys.items():
+        a.rs(f, GUARD)
+        for side, (tx, ty, shin, _) in legs.items():
+            a.r(f, **{f"thigh_{side}": (tx, ty, 0), f"shin_{side}": (shin, 0, 0)})
+        a.r(f, hips=(0, -3 * s if f in (6, 12) else 0, 0))
+        a.l(f, "hips", (0, 0, -0.06 if f in (0, 12) else -0.05))
     return a
 
 
@@ -558,11 +619,14 @@ def build_animations(armature):
     bpy.context.scene.render.fps = FPS
     armature.animation_data_create()
     anims = [anim_idle(),
-             # Zancadas calculadas para velocidades naturales ≈3,2 m/s (walk) y ≈4,9 m/s (run):
-             # velocidad ≈ 4 · 0,85 m · sen(zancada) / duración.
-             gait("walk", 22, stride=45, knee=55, lean=-6, bob=0.03, arm=22, twist=7),
-             gait("run", 18, stride=60, knee=95, lean=-15, bob=0.05, arm=38, twist=10),
-             anim_roll(), anim_jump_start(), anim_air(), anim_land(), *anim_attacks(), anim_block()]
+             # Pasos más cortos y frecuentes (más humanos); velocidad natural ≈ 4 · 0,85 m ·
+             # sen(zancada) / duración: ≈2,9 m/s (walk) y ≈4,9 m/s (run). El resto lo cubre la
+             # escala de tiempo en Godot.
+             gait("walk", 20, stride=35, knee=50, lean=-6, bob=0.03, arm=22, twist=7),
+             gait("run", 16, stride=50, knee=95, lean=-15, bob=0.05, arm=38, twist=10),
+             anim_roll(), anim_jump_start(), anim_air(), anim_land(), *anim_attacks(), anim_block(),
+             block_step("block_walk_f", "f"), block_step("block_walk_b", "b"),
+             block_step("block_strafe_l", "l"), block_step("block_strafe_r", "r")]
     for a in anims:
         bake(armature, a)
     # dejar el esqueleto en reposo

@@ -165,3 +165,15 @@ y combate encadenado). Decisiones de Claude:
 - Combate: búfer de ataque de 0,2 s (un clic al final de la voltereta ataca al terminarla); moverse
   corta la recuperación del golpe desde 0,35 s; salto con margen tras salir de un borde (0,12 s) y
   búfer de salto antes de aterrizar (0,12 s).
+
+## Ampliación: movimiento más humano (2026-11-28)
+
+Pedido por el usuario: no patinar al bloquear, espada natural al moverse, movimiento más humano.
+
+- Pasos en guardia: animaciones `block_walk_f/b` y `block_strafe_l/r` (0,8 s, ≈1,8 m/s) mezcladas
+  en un `BlendSpace2D` según la dirección relativa a donde mira el caballero, con escala de tiempo.
+- La espada se lleva baja y hacia atrás al andar/correr (separada de las piernas) y descansa baja
+  en reposo; pruebas que miden la dirección de la hoja.
+- Ciclo de paso: talón al apoyar y punta al despegar, caída de cadera del lado que vuela con leve
+  desplazamiento lateral, codo izquierdo que se dobla al adelantar el brazo, y zancadas más cortas
+  y frecuentes (walk 0,67 s, run 0,53 s). En reposo, leve cambio del peso entre piernas.

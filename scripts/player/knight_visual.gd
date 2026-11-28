@@ -8,8 +8,10 @@ extends Node3D
 @export var run_anim_speed: float = 7.5
 @export var blend_time: float = 0.15
 ## Velocidad (m/s) a la que cada animación de paso no patina, según su zancada.
-@export var walk_natural_speed: float = 3.28
-@export var run_natural_speed: float = 4.9
+@export var walk_natural_speed: float = 2.93
+@export var run_natural_speed: float = 4.89
+## Velocidad a la que los pasos en guardia no patinan.
+@export var block_natural_speed: float = 1.8
 
 @export_group("Brillo de la espada")
 @export var sword_light_color: Color = Color(1.0, 0.86, 0.5)
@@ -70,6 +72,27 @@ func set_blocking(blocking: bool) -> void:
 		_go(&"locomotion")
 
 
+var _block_blend := Vector2.ZERO
+var _block_scale := 1.0
+
+
+## Movimiento en guardia: `local_dir` respecto a donde mira el caballero (x derecha, y delante).
+func set_block_motion(local_dir: Vector2, speed: float) -> void:
+	var amount := clampf(speed / block_natural_speed, 0.0, 1.0)
+	_block_blend = local_dir.normalized() * amount if local_dir.length() > 0.01 and speed > 0.05 else Vector2.ZERO
+	_block_scale = clampf(speed / block_natural_speed, 0.6, 1.5) if _block_blend != Vector2.ZERO else 1.0
+	animation_tree.set("parameters/block/steps/blend_position", _block_blend)
+	animation_tree.set("parameters/block/speed/scale", _block_scale)
+
+
+func get_block_blend_position() -> Vector2:
+	return _block_blend
+
+
+func get_block_time_scale() -> float:
+	return _block_scale
+
+
 func get_locomotion_time_scale() -> float:
 	return _time_scale
 
@@ -121,6 +144,21 @@ func _go(state: StringName) -> void:
 		_playback.travel(state)
 
 
+func _build_block_tree() -> AnimationNodeBlendTree:
+	var steps := AnimationNodeBlendSpace2D.new()
+	for point in [[&"block", Vector2.ZERO], [&"block_walk_f", Vector2(0, 1)], [&"block_walk_b", Vector2(0, -1)],
+			[&"block_strafe_r", Vector2(1, 0)], [&"block_strafe_l", Vector2(-1, 0)]]:
+		var clip := AnimationNodeAnimation.new()
+		clip.animation = point[0]
+		steps.add_blend_point(clip, point[1])
+	var tree := AnimationNodeBlendTree.new()
+	tree.add_node(&"steps", steps)
+	tree.add_node(&"speed", AnimationNodeTimeScale.new())
+	tree.connect_node(&"speed", 0, &"steps")
+	tree.connect_node(&"output", 0, &"speed")
+	return tree
+
+
 func _build_state_machine() -> AnimationNodeStateMachine:
 	var sm := AnimationNodeStateMachine.new()
 
@@ -138,7 +176,8 @@ func _build_state_machine() -> AnimationNodeStateMachine:
 	loco.connect_node(&"output", 0, &"speed")
 	sm.add_node(&"locomotion", loco)
 
-	for state in [&"air", &"block"] + ONE_SHOTS.keys():
+	sm.add_node(&"block", _build_block_tree())
+	for state in [&"air"] + ONE_SHOTS.keys():
 		var clip := AnimationNodeAnimation.new()
 		clip.animation = state
 		sm.add_node(state, clip)

@@ -88,10 +88,12 @@ func test_faces_minus_z() -> void:
 
 const ANIMS := {
 	# nombre: [duración en s, en bucle]
-	"idle": [2.0, true], "walk": [0.7333, true], "run": [0.6, true], "roll": [0.6, false],
+	"idle": [2.0, true], "walk": [0.6667, true], "run": [0.5333, true], "roll": [0.6, false],
 	"jump_start": [0.2, false], "air": [0.6, true], "land": [0.25, false],
 	"attack_1": [0.5, false], "attack_2": [0.5, false], "attack_3": [0.5, false],
 	"block": [1.0, true],
+	"block_walk_f": [0.8, true], "block_walk_b": [0.8, true],
+	"block_strafe_l": [0.8, true], "block_strafe_r": [0.8, true],
 }
 
 

@@ -246,6 +246,11 @@ func _process_block(delta: float) -> void:
 	var weight := clampf(acceleration * delta, 0.0, 1.0)
 	velocity.x = lerpf(velocity.x, direction.x * speed, weight)
 	velocity.z = lerpf(velocity.z, direction.z * speed, weight)
+	# Pasos en guardia según la dirección respecto a donde mira el caballero.
+	var fwd := _model_forward()
+	var right := Vector3(-fwd.z, 0.0, fwd.x)
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	model.set_block_motion(Vector2(flat.dot(right), flat.dot(fwd)), flat.length())
 
 
 func _leave_block() -> void:

@@ -122,3 +122,16 @@ func test_armadura_in_catalog() -> void:
 	assert_true("armadura" in UpgradeCatalog.IDS, "Armadura es una mejora")
 	var info := UpgradeCatalog.info("armadura")
 	assert_true(info.kind == "stat" and info.levels.size() == 3, "estadística con 3 niveles")
+
+
+func test_block_moving_steps_instead_of_sliding() -> void:
+	var p := await setup_player(LANE)
+	_block(true)
+	await wait_physics(5)
+	press_key(KEY_D, true)
+	await wait_physics(30)
+	var v = p.get_node("Model")
+	var bp: Vector2 = v.get_block_blend_position()
+	press_key(KEY_D, false)
+	assert_true(bp.x > 0.7, "al moverse a la derecha en guardia da pasos laterales (%s)" % bp)
+	assert_near(v.get_block_time_scale(), 1.0, 0.35, "al ritmo de su velocidad")
