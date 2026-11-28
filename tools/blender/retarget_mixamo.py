@@ -37,6 +37,8 @@ CHILD_S = {"Hips": "Spine", "Spine": "Spine1", "Spine2": "Neck", "Neck": "Head",
            "RightShoulder": "RightArm", "RightArm": "RightForeArm", "RightForeArm": "RightHand", "RightHand": "BLADE",
            "LeftUpLeg": "LeftLeg", "LeftLeg": "LeftFoot", "LeftFoot": "LeftToeBase",
            "RightUpLeg": "RightLeg", "RightLeg": "RightFoot", "RightFoot": "RightToeBase"}
+# Cuánto se inclina la hoja hacia la línea del antebrazo (0 = agarre de martillo; 1 ≈ 45°).
+GRIP_TILT = float(os.environ.get("GRIP_TILT", "1.0"))
 LEFT_ARM = ("shoulder_L", "upper_arm_L", "forearm_L", "hand_L")
 UPPER = ("spine", "chest", "neck", "head", "shoulder_L", "upper_arm_L", "forearm_L", "hand_L",
          "shoulder_R", "upper_arm_R", "forearm_R", "hand_R")
@@ -71,10 +73,16 @@ class Source:
         return self.arm.matrix_world @ self.arm.pose.bones[PRE + b].matrix
 
     def blade_dir(self, posed):
-        """Dirección de la hoja de una espada empuñada: de la base del meñique a la del índice."""
+        """Dirección de la hoja de una espada empuñada.
+
+        Agarre de "apretón de manos" (el recomendado para espadas a una mano): el eje del puño va
+        de la base del meñique a la del índice, y la hoja se inclina desde ahí hacia la línea de la
+        mano/antebrazo (GRIP_TILT), de modo que apunta hacia delante prolongando el brazo en vez de
+        salir perpendicular como en un agarre de martillo."""
         get = self.pose if posed else self.rest
-        d = get("RightHandIndex1").translation - get("RightHandPinky1").translation
-        return d.normalized()
+        grip = (get("RightHandIndex1").translation - get("RightHandPinky1").translation).normalized()
+        hand = (get("RightHandMiddle1").translation - get("RightHand").translation).normalized()
+        return (grip + hand * GRIP_TILT).normalized()
 
     def dir(self, b, posed):
         get = self.pose if posed else self.rest
@@ -122,7 +130,8 @@ def time_warp(n_out, src_frames, hit_src=None, hit_out=None):
 
 
 def bake(tgt, path, name, frames, *, src_range=None, hit=None, loop=False, upper_from=None,
-         relax_left=0.0, relax_both=0.0, keep_height=True, base_rest=None, reverse=False):
+         relax_left=0.0, relax_both=0.0, keep_height=True, base_rest=None, reverse=False,
+         hand_pitch=0.0):
     """Crea la acción `name` en el esqueleto `tgt` a partir del archivo de Mixamo `path`.
 
     frames: duración de salida en fotogramas (30 por segundo).
@@ -130,6 +139,8 @@ def bake(tgt, path, name, frames, *, src_range=None, hit=None, loop=False, upper
     hit: (fotograma de origen, fotograma de salida) para alinear el impacto.
     upper_from: otro archivo cuya parte superior (torso, brazos, cabeza) sustituye a la de `path`.
     reverse: reproducir el tramo hacia atrás (p. ej. desenvainar = envainar al revés).
+    hand_pitch: grados que se baja la muñeca derecha hacia delante (para llevar la espada baja y
+        por delante en reposo y al correr, como en los juegos de acción).
     relax_left / relax_both: cuánto se acercan los brazos a una postura relajada (0–1).
     base_rest: postura relajada de referencia {hueso: Quaternion en espacio local} para relajar.
     """
@@ -175,6 +186,9 @@ def bake(tgt, path, name, frames, *, src_range=None, hit=None, loop=False, upper
             D = W @ Rs @ W.inverted()
             Rt_rest = (tgt.matrix_world @ tb[t].matrix_local).to_3x3().normalized()
             R = D @ C[t] @ Rt_rest
+            if t == "hand_R" and hand_pitch:
+                # girar sobre el eje derecha-izquierda del personaje (+X) con centro en la muñeca
+                R = Matrix.Rotation(math.radians(-hand_pitch), 3, "X") @ R
             pb = pbs[t]
             pos = (tgt.matrix_world @ pb.matrix).translation
             if t == "hips":

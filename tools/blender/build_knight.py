@@ -756,10 +756,11 @@ def apply_mixamo(armature):
     relaxed = dict(BASE)
     relaxed.update(UNARMED_R)
     base = {b: euler_q(pb[b].bone.matrix_local.to_3x3(), relaxed.get(b, (0, 0, 0))) for b in rm.MAP}
-    run = dict(frames=21, loop=True, relax_left=0.5)
+    # Espada baja y por delante en reposo y al correr (muñeca bajada 90°, como en los juegos de acción).
+    run = dict(frames=21, loop=True, relax_left=0.5, hand_pitch=90)
     run_u = dict(frames=21, loop=True, relax_both=0.6)
     jobs = [
-        ("idle", P("sword and shield idle"), dict(frames=60, src_range=(0, 60), loop=True, relax_left=0.5)),
+        ("idle", P("sword and shield idle"), dict(frames=60, src_range=(0, 60), loop=True, relax_left=0.5, hand_pitch=90)),
         ("idle_u", P("sword and shield idle"), dict(frames=60, src_range=(0, 60), loop=True, relax_both=0.7)),
         ("walk", P("sword and shield run"), run), ("run", P("sword and shield run"), run),
         ("walk_u", P("sword and shield run"), run_u), ("run_u", P("sword and shield run"), run_u),

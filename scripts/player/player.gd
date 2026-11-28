@@ -54,6 +54,8 @@ signal roll_finished
 @export var attack_buffer_time: float = 0.2
 ## Tiempo tras el impacto a partir del que moverse corta la recuperación (s).
 @export var attack_cancel_after_hit: float = 0.15
+## Tiempo tras el impacto a partir del que un golpe en cola empieza (combo ágil) (s).
+@export var combo_chain_after_hit: float = 0.15
 ## Segundos sin atacar ni bloquear tras los que envaina la espada.
 @export var sheathe_delay: float = 5.0
 
@@ -334,7 +336,12 @@ func _process_attack(delta: float) -> void:
 		_attacks_queued = mini(_attacks_queued + 1, 3 - combo_index)
 		_attack_buffer_left = 0.0  # el clic ya está en la cola: que no cuente dos veces
 
-	if _state_time >= duration:
+	if _attacks_queued > 0 and combo_index < 3 and _state_time >= hit_time + combo_chain_after_hit:
+		# Combo ágil: el golpe en cola no espera a que termine la animación del anterior.
+		var remaining := _attacks_queued - 1
+		_start_attack(combo_index + 1)
+		_attacks_queued = remaining
+	elif _state_time >= duration:
 		if _attacks_queued > 0 and combo_index < 3:
 			var remaining := _attacks_queued - 1
 			_start_attack(combo_index + 1)

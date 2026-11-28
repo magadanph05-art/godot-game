@@ -213,3 +213,9 @@ trasladadas al esqueleto del caballero por `tools/blender/retarget_mixamo.py`:
 - Desenvainar = envainar al revés (la animación de Mixamo "Draw Sword 1" no sale de la cadera).
 - Nuevas: recibir golpe y golpe bloqueado (parte superior) y muerte del caballero (estado DEAD).
 - Saltos: siguen siendo los hechos por código.
+- Agarre de la espada (2026-11-28, pedido del usuario): agarre de "apretón de manos" en vez de
+  martillo; la hoja se inclina desde el eje del puño hacia la línea del antebrazo (GRIP_TILT = 1,0,
+  ≈45°) y en reposo/carrera la muñeca baja 90° para llevar la espada baja y por delante.
+- Combo más ágil: un golpe en cola empieza 0,15 s después del impacto del anterior, sin esperar a
+  que termine su animación (0,45 / 0,52 s entre golpes).
+- Segundo golpe: `slash (3)` (de pie) en lugar de `slash (5)` (se agachaba).
