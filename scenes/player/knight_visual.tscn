@@ -1,0 +1,13 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/knight_visual.gd" id="1_visual"]
+[ext_resource type="PackedScene" path="res://assets/models/knight/knight.glb" id="2_knight"]
+
+[node name="KnightVisual" type="Node3D"]
+script = ExtResource("1_visual")
+
+[node name="Knight" parent="." instance=ExtResource("2_knight")]
+
+[node name="AnimationTree" type="AnimationTree" parent="."]
+root_node = NodePath("../Knight")
+anim_player = NodePath("../Knight/AnimationPlayer")
