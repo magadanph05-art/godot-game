@@ -1,10 +1,17 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="1_player"]
+[ext_resource type="Script" path="res://scripts/game/arena.gd" id="2_arena"]
+[ext_resource type="Script" path="res://scripts/game/game.gd" id="3_game"]
+[ext_resource type="Script" path="res://scripts/game/wave_manager.gd" id="4_waves"]
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="5_hud"]
+[ext_resource type="Script" path="res://scripts/ui/level_up.gd" id="6_levelup"]
+[ext_resource type="Script" path="res://scripts/ui/end_screen.gd" id="7_end"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
-sky_horizon_color = Color(0.66, 0.67, 0.69, 1)
-ground_horizon_color = Color(0.66, 0.67, 0.69, 1)
+sky_top_color = Color(0.25, 0.22, 0.35, 1)
+sky_horizon_color = Color(0.7, 0.55, 0.45, 1)
+ground_horizon_color = Color(0.4, 0.35, 0.3, 1)
 
 [sub_resource type="Sky" id="Sky_main"]
 sky_material = SubResource("ProceduralSkyMaterial_sky")
@@ -16,37 +23,7 @@ tonemap_mode = 2
 ssao_enabled = true
 glow_enabled = true
 fog_enabled = true
-fog_density = 0.005
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ground"]
-albedo_color = Color(0.27, 0.4, 0.2, 1)
-
-[sub_resource type="PlaneMesh" id="PlaneMesh_ground"]
-material = SubResource("StandardMaterial3D_ground")
-size = Vector2(200, 200)
-
-[sub_resource type="WorldBoundaryShape3D" id="WorldBoundaryShape3D_ground"]
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_crate"]
-albedo_color = Color(0.45, 0.32, 0.2, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_crate"]
-material = SubResource("StandardMaterial3D_crate")
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_crate"]
-
-[sub_resource type="BoxMesh" id="BoxMesh_ramp"]
-material = SubResource("StandardMaterial3D_crate")
-size = Vector3(6, 0.2, 4)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_ramp"]
-size = Vector3(6, 0.2, 4)
-
-[sub_resource type="BoxMesh" id="BoxMesh_wall"]
-size = Vector3(8, 3, 0.5)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_wall"]
-size = Vector3(8, 3, 0.5)
+fog_density = 0.008
 
 [node name="Main" type="Node3D"]
 
@@ -54,73 +31,28 @@ size = Vector3(8, 3, 0.5)
 environment = SubResource("Environment_main")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.866025, 0, -0.5, -0.383022, 0.642788, -0.663414, 0.321394, 0.766044, 0.55667, 0, 10, 0)
+transform = Transform3D(0.866025, -0.383022, 0.321394, 0, 0.642788, 0.766044, -0.5, -0.663414, 0.55667, 0, 10, 0)
+light_color = Color(1, 0.92, 0.8, 1)
 shadow_enabled = true
 
-[node name="Ground" type="StaticBody3D" parent="."]
+[node name="Arena" type="Node3D" parent="."]
+script = ExtResource("2_arena")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Ground"]
-mesh = SubResource("PlaneMesh_ground")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Ground"]
-shape = SubResource("WorldBoundaryShape3D_ground")
-
-[node name="Crates" type="Node3D" parent="."]
-
-[node name="Crate1" type="StaticBody3D" parent="Crates"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0.5, -5)
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Crates/Crate1"]
-mesh = SubResource("BoxMesh_crate")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Crates/Crate1"]
-shape = SubResource("BoxShape3D_crate")
-
-[node name="Crate2" type="StaticBody3D" parent="Crates"]
-transform = Transform3D(0.92388, 0, 0.382683, 0, 1, 0, -0.382683, 0, 0.92388, -4, 0.5, -8)
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Crates/Crate2"]
-mesh = SubResource("BoxMesh_crate")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Crates/Crate2"]
-shape = SubResource("BoxShape3D_crate")
-
-[node name="Crate3" type="StaticBody3D" parent="Crates"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 1.5, -5)
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Crates/Crate3"]
-mesh = SubResource("BoxMesh_crate")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Crates/Crate3"]
-shape = SubResource("BoxShape3D_crate")
-
-[node name="Ramp" type="StaticBody3D" parent="."]
-transform = Transform3D(0.939693, -0.34202, 0, 0.34202, 0.939693, 0, 0, 0, 1, 12.82, 0.88, -6)
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Ramp"]
-mesh = SubResource("BoxMesh_ramp")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Ramp"]
-shape = SubResource("BoxShape3D_ramp")
-
-[node name="Walls" type="Node3D" parent="."]
-
-[node name="Wall1" type="StaticBody3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 1.5, -12)
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Walls/Wall1"]
-mesh = SubResource("BoxMesh_wall")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Walls/Wall1"]
-shape = SubResource("BoxShape3D_wall")
-
-[node name="Wall2" type="StaticBody3D" parent="Walls"]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -12, 1.5, -8)
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Walls/Wall2"]
-mesh = SubResource("BoxMesh_wall")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Walls/Wall2"]
-shape = SubResource("BoxShape3D_wall")
+[node name="Enemies" type="Node3D" parent="."]
 
 [node name="Player" parent="." instance=ExtResource("1_player")]
+
+[node name="Game" type="Node" parent="."]
+script = ExtResource("3_game")
+
+[node name="WaveManager" type="Node" parent="Game"]
+script = ExtResource("4_waves")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("5_hud")
+
+[node name="LevelUp" type="CanvasLayer" parent="."]
+script = ExtResource("6_levelup")
+
+[node name="EndScreen" type="CanvasLayer" parent="."]
+script = ExtResource("7_end")

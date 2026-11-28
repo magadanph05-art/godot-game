@@ -37,6 +37,10 @@ signal attack_hit(index: int)
 @export var min_pitch_degrees: float = -60.0
 @export var max_pitch_degrees: float = 30.0
 
+## Multiplicadores que aplican las mejoras.
+var speed_multiplier: float = 1.0
+var roll_cooldown_multiplier: float = 1.0
+
 var state: State = State.MOVE
 var mouse_captured: bool = false
 ## Golpe actual del combo (1–3); 0 si no hay combo en curso.
@@ -65,7 +69,7 @@ var _want_attack: bool = false
 
 func _ready() -> void:
 	add_to_group("player")
-	_set_mouse_captured(true)
+	set_mouse_captured(true)
 
 
 ## Daño recibido de un enemigo (se ignora durante la voltereta).
@@ -75,11 +79,11 @@ func take_damage(amount: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
-		_set_mouse_captured(false)
+		set_mouse_captured(false)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and not mouse_captured:
 		# Este clic solo recaptura el ratón: no debe llegar a ninguna acción (p. ej. atacar).
-		_set_mouse_captured(true)
+		set_mouse_captured(true)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("attack"):
 		_want_attack = true
@@ -143,7 +147,7 @@ func _process_move(delta: float) -> void:
 			model.play_jump()
 
 	var direction := _input_direction()
-	var speed := sprint_speed if Input.is_action_pressed("sprint") else walk_speed
+	var speed := (sprint_speed if Input.is_action_pressed("sprint") else walk_speed) * speed_multiplier
 	var control := acceleration if is_on_floor() else acceleration * air_control
 	var weight := clampf(control * delta, 0.0, 1.0)
 	velocity.x = lerpf(velocity.x, direction.x * speed, weight)
@@ -156,7 +160,7 @@ func _process_roll() -> void:
 	velocity.z = _roll_direction.z * speed
 	if _state_time >= roll_duration:
 		state = State.MOVE
-		_roll_cooldown_left = roll_cooldown
+		_roll_cooldown_left = roll_cooldown * roll_cooldown_multiplier
 		velocity.x *= 0.3
 		velocity.z *= 0.3
 
@@ -248,6 +252,6 @@ func _update_model(delta: float) -> void:
 	model.set_locomotion(flat.length(), is_on_floor())
 
 
-func _set_mouse_captured(captured: bool) -> void:
+func set_mouse_captured(captured: bool) -> void:
 	mouse_captured = captured
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if captured else Input.MOUSE_MODE_VISIBLE

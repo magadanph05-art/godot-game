@@ -12,12 +12,16 @@ signal died
 
 ## Multiplicador de daño de espada (lo modifican las mejoras).
 var damage_multiplier: float = 1.0
+## Nivel de cada mejora (id → 1..3).
+var levels: Dictionary = {}
+var _base_max_health: float
 
 @onready var player: Player = get_parent()
 @onready var health: Health = $Health
 
 
 func _ready() -> void:
+	_base_max_health = health.max_health
 	health.died.connect(func(): died.emit())
 	player.attack_hit.connect(_on_attack_hit)
 
@@ -55,3 +59,19 @@ func _on_attack_hit(index: int) -> void:
 	var forward: Vector3 = -player.model.global_basis.z
 	for e in enemies_in_front():
 		e.take_damage(damage, forward * knockback_force)
+
+
+func upgrade_level(id: String) -> int:
+	return int(levels.get(id, 0))
+
+
+func apply_upgrade(id: String) -> void:
+	levels[id] = mini(upgrade_level(id) + 1, UpgradeCatalog.MAX_LEVEL)
+	_apply_stats()
+
+
+func _apply_stats() -> void:
+	health.set_max_health(_base_max_health * (1.0 + 0.2 * upgrade_level("vida")), true)
+	damage_multiplier = 1.0 + 0.15 * upgrade_level("dano")
+	player.speed_multiplier = 1.0 + 0.1 * upgrade_level("velocidad")
+	player.roll_cooldown_multiplier = pow(0.75, upgrade_level("voltereta_rapida"))

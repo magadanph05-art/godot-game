@@ -1,4 +1,4 @@
-extends "res://tests/test_case.gd"
+extends "res://tests/game_helpers.gd"
 
 
 func test_main_runs() -> void:
@@ -10,10 +10,18 @@ func test_main_runs() -> void:
 	assert_true(p.global_position.y > -0.05, "el jugador no atraviesa el suelo")
 
 
-func test_main_has_slope_and_walls() -> void:
+func test_arena_is_enclosed() -> void:
 	var main := spawn("res://scenes/main.tscn")
-	assert_true(main.get_node_or_null("Ramp") is StaticBody3D, "la escena principal tiene una rampa")
-	assert_true(main.find_children("Wall*", "StaticBody3D", true, false).size() >= 2, "la escena principal tiene paredes")
+	await wait_physics(2)
+	assert_true(main.get_node("Arena").find_children("Wall*", "StaticBody3D", true, false).size() >= 20, "la arena tiene muro perimetral")
+	var p: CharacterBody3D = main.get_node("Player")
+	p.get_node("CameraPivot").rotation.y = -PI / 2  # hacia +X
+	press_key(KEY_W, true)
+	press_key(KEY_SHIFT, true)
+	await wait_physics(300)
+	press_key(KEY_W, false)
+	press_key(KEY_SHIFT, false)
+	assert_true(Vector2(p.global_position.x, p.global_position.z).length() < 20.0, "el muro no deja salir de la arena")
 
 
 func test_sword_has_glow_light() -> void:
