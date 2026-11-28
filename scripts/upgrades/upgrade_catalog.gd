@@ -5,7 +5,7 @@ extends RefCounted
 const MAX_LEVEL := 3
 
 const IDS: Array[String] = [
-	"vida", "dano", "velocidad", "voltereta_rapida",
+	"vida", "dano", "velocidad", "voltereta_rapida", "armadura",
 	"onda_luz", "voltereta_sagrada", "aura", "robo_vida",
 ]
 
@@ -20,6 +20,8 @@ const DATA := {
 		"+10 % velocidad al caminar y correr", "+20 % de velocidad", "+30 % de velocidad"]},
 	"voltereta_rapida": {"name": "Voltereta rápida", "kind": "stat", "levels": [
 		"−25 % de recarga de la voltereta", "−44 % de recarga", "−58 % de recarga"]},
+	"armadura": {"name": "Armadura", "kind": "stat", "levels": [
+		"−10 % de todo el daño recibido", "−20 % de daño recibido", "−30 % de daño recibido"]},
 	"onda_luz": {"name": "Onda de luz", "kind": "ability", "levels": [
 		"El 3.er golpe lanza una onda dorada (30 de daño)",
 		"La onda hace 45 de daño y es más ancha",

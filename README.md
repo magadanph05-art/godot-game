@@ -24,7 +24,7 @@ Juego de supervivencia en 3D para PC, desarrollado con **Godot 4.3** y GDScript.
 | Espadazo (combo x3) | Clic izquierdo                |
 | Interactuar         | E (reservado)                 |
 | Inventario          | Tab (reservado)               |
-| Apuntar             | Clic derecho (reservado)      |
+| Bloquear (guardia)  | Mantener clic derecho         |
 | Elegir mejora       | Clic o teclas 1 / 2 / 3       |
 | Reiniciar (al final)| R                             |
 | Soltar ratón        | Esc (clic para recapturar)    |
@@ -32,10 +32,11 @@ Juego de supervivencia en 3D para PC, desarrollado con **Godot 4.3** y GDScript.
 ## La partida
 
 Sobrevive a **10 oleadas** de sombras (esbirros, corredores, brutos y, en la última, el
-Señor de las Sombras). Los enemigos se encienden en rojo antes de golpear: rueda para esquivar.
+Señor de las Sombras). Los enemigos se encienden en rojo antes de golpear: rueda para esquivar o bloquea con clic derecho
+(bloquea el 70 % de lo que viene de frente; si bloqueas justo a tiempo, parada perfecta y el enemigo queda aturdido).
 Cada enemigo da experiencia; al subir de nivel eliges 1 de 3 mejoras (cada una con 3 niveles):
 
-- Estadísticas: Vida y curación, Daño de espada, Velocidad, Voltereta rápida.
+- Estadísticas: Vida y curación, Daño de espada, Velocidad, Voltereta rápida, Armadura.
 - Habilidades: Onda de luz, Voltereta sagrada, Aura de juicio, Robo de vida.
 
 Diseño completo: `docs/superpowers/specs/2026-11-28-oleadas-mejoras-design.md`.

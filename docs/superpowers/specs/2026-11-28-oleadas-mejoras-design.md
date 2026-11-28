@@ -96,3 +96,15 @@ Mapas distintos, guardado, mejoras permanentes entre partidas, sonido, menús de
 - `scripts/upgrades/upgrade_catalog.gd` — definiciones de las 8 mejoras.
 - `scenes/ui/hud.tscn`, `scenes/ui/level_up.tscn`, `scenes/ui/end_screen.tscn`.
 - `scenes/main.tscn` pasa a ser la arena de combate (suelo amplio cerrado por muros).
+
+## Ampliación: protección (decidida por el usuario: bloqueo + mejora de armadura)
+
+- **Bloqueo** (mantener clic derecho, acción `block`, antes `aim`): estado `BLOCK` del jugador.
+  - Solo en el suelo y desde el estado normal; se sale soltando el botón o rodando.
+  - El caballero mira hacia la cámara; se mueve al 40 % de la velocidad de caminar; no ataca ni salta.
+  - Golpes que vienen de delante (±60°) se reducen un 70 %; por la espalda no protege.
+  - **Parada perfecta**: si el bloqueo empezó hace ≤ 0,2 s, el golpe no hace daño y el enemigo
+    queda aturdido 1 s (y es empujado).
+  - Animación nueva `block` (pose de guardia en bucle) generada por el script de Blender.
+- **Armadura** (9.ª mejora, estadística): −10 % / −20 % / −30 % a todo el daño recibido; se aplica
+  después del bloqueo.

@@ -4,7 +4,7 @@ extends CharacterBody3D
 
 signal died(enemy: Enemy)
 
-enum State { CHASE, WINDUP, RECOVER, DEAD }
+enum State { CHASE, WINDUP, RECOVER, STAGGER, DEAD }
 
 @export var stats: EnemyStats
 
@@ -16,6 +16,8 @@ var _knockback := Vector3.ZERO
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _body_material: StandardMaterial3D
 var _visual: Node3D
+## Duración del aturdimiento tras una parada perfecta (s).
+var stagger_time: float = 1.0
 
 
 func setup(enemy_stats: EnemyStats) -> void:
@@ -78,8 +80,13 @@ func _physics_process(delta: float) -> void:
 		State.WINDUP:
 			_visual.scale = Vector3.ONE * lerpf(1.0, 0.88, clampf(_state_time / stats.windup, 0.0, 1.0))
 			if _state_time >= stats.windup:
-				_strike(distance)
 				_enter(State.RECOVER)
+				_strike(distance)
+		State.STAGGER:
+			_visual.rotation.z = sin(_state_time * 30.0) * 0.15
+			if _state_time >= stagger_time:
+				_visual.rotation.z = 0.0
+				_enter(State.CHASE)
 		State.RECOVER:
 			_visual.scale = _visual.scale.lerp(Vector3.ONE, clampf(12.0 * delta, 0.0, 1.0))
 			if _state_time >= stats.cooldown:
@@ -94,7 +101,20 @@ func _physics_process(delta: float) -> void:
 func _strike(distance: float) -> void:
 	_set_glow(false)
 	if _target and distance <= stats.attack_range + 0.3 and _target.has_method("take_damage"):
-		_target.take_damage(stats.damage)
+		var result = _target.take_damage(stats.damage, global_position)
+		if result == "parried":
+			stagger()
+			return
+
+
+## Queda aturdido (sin atacar) y es empujado hacia atrás.
+func stagger() -> void:
+	if state == State.DEAD:
+		return
+	_set_glow(false)
+	_visual.scale = Vector3.ONE
+	_enter(State.STAGGER)
+	_knockback += global_basis.z * 5.0
 
 
 func _enter(new_state: State) -> void:

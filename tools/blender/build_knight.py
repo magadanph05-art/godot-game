@@ -542,13 +542,25 @@ def anim_attacks():
     return [a1, a2, a3]
 
 
+def anim_block():
+    """Guardia: espada cruzada delante del cuerpo, piernas firmes (bucle)."""
+    a = Anim("block", 30, True)
+    for f, k in ((0, 0.0), (15, 1.0)):
+        a.r(f, chest=(-8 - 2 * k, 0, -12), spine=(-4, 0, -4), head=(5, 0, 8),
+            upper_arm_R=(70, 0, 45), forearm_R=(35, 0, 0), hand_R=(10, 90, 0),
+            upper_arm_L=(65, 0, -40), forearm_L=(55, 0, 0),
+            thigh_R=(-12, 0, 0), shin_R=(-15, 0, 0), thigh_L=(22, 0, 0), shin_L=(-25, 0, 0))
+        a.l(f, "hips", (0, 0, -0.06 - 0.01 * k))
+    return a
+
+
 def build_animations(armature):
     bpy.context.scene.render.fps = FPS
     armature.animation_data_create()
     anims = [anim_idle(),
              gait("walk", 30, stride=28, knee=40, lean=-4, bob=0.025, arm=18, twist=6),
              gait("run", 21, stride=48, knee=85, lean=-14, bob=0.045, arm=35, twist=10),
-             anim_roll(), anim_jump_start(), anim_air(), anim_land(), *anim_attacks()]
+             anim_roll(), anim_jump_start(), anim_air(), anim_land(), *anim_attacks(), anim_block()]
     for a in anims:
         bake(armature, a)
     # dejar el esqueleto en reposo

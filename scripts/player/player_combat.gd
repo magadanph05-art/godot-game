@@ -3,6 +3,14 @@ extends Node
 ## Combate del caballero: vida, daño de la espada y efectos de las mejoras.
 
 signal died
+signal blocked(parried: bool)
+
+## Fracción del daño frontal que absorbe la guardia.
+@export var block_reduction: float = 0.7
+## Si la guardia empezó hace menos de esto, el golpe se para por completo.
+@export var parry_window: float = 0.2
+## Medio ángulo cubierto por la guardia (grados).
+@export var block_half_angle: float = 60.0
 
 ## Daño de cada golpe del combo.
 @export var combo_damage: PackedFloat32Array = [20.0, 20.0, 35.0]
@@ -28,6 +36,7 @@ const PULSE_DAMAGE := [20.0, 30.0, 40.0]
 const AURA_RADIUS := [2.5, 3.0, 3.5]
 const AURA_DPS := [8.0, 13.0, 18.0]
 const LIFESTEAL := [0.05, 0.08, 0.12]
+const ARMOR := [0.1, 0.2, 0.3]
 const AURA_TICK := 0.25
 
 var _aura_timer := 0.0
@@ -58,10 +67,51 @@ func is_dead() -> bool:
 	return health.is_dead()
 
 
-func take_damage(amount: float) -> void:
-	if player.is_invulnerable():
-		return
-	health.take_damage(amount)
+func take_damage(amount: float, from: Vector3 = Vector3.INF) -> String:
+	if player.is_invulnerable() or health.is_dead():
+		return "ignored"
+	var result := "hit"
+	var damage := amount
+	if player.is_blocking() and from != Vector3.INF and _faces(from):
+		if player.block_time <= parry_window:
+			blocked.emit(true)
+			_block_flash(true)
+			return "parried"
+		damage *= 1.0 - block_reduction
+		result = "blocked"
+		blocked.emit(false)
+		_block_flash(false)
+	var armor := upgrade_level("armadura")
+	if armor > 0:
+		damage *= 1.0 - ARMOR[armor - 1]
+	return result if health.take_damage(damage) else "ignored"
+
+
+func _faces(from: Vector3) -> bool:
+	var to_source := from - player.global_position
+	to_source.y = 0.0
+	if to_source.length() < 0.01:
+		return true
+	var forward: Vector3 = -player.model.global_basis.z
+	forward.y = 0.0
+	return forward.normalized().dot(to_source.normalized()) >= cos(deg_to_rad(block_half_angle))
+
+
+func _block_flash(perfect: bool) -> void:
+	var at := player.global_position - player.model.global_basis.z * 0.6 + Vector3.UP * 1.2
+	var spark := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.35 if perfect else 0.2
+	mesh.height = mesh.radius * 2.0
+	spark.mesh = mesh
+	spark.material_override = AbilityEffects.glow_material(0.9)
+	player.get_parent().add_child(spark)
+	spark.global_position = at
+	var tween := spark.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(spark, "scale", Vector3.ONE * (2.5 if perfect else 1.6), 0.2)
+	tween.tween_property(spark.material_override, "albedo_color:a", 0.0, 0.25)
+	tween.chain().tween_callback(spark.queue_free)
 
 
 ## Enemigos dentro de una caja delante del caballero (consulta de física, capa de enemigos).
@@ -108,6 +158,7 @@ func effect_snapshot() -> Dictionary:
 		"pulse": [PULSE_RADIUS[p - 1], PULSE_DAMAGE[p - 1]] if p > 0 else [],
 		"aura": [AURA_RADIUS[a - 1], AURA_DPS[a - 1]] if a > 0 else [],
 		"lifesteal": LIFESTEAL[r - 1] if r > 0 else 0.0,
+		"armor": ARMOR[upgrade_level("armadura") - 1] if upgrade_level("armadura") > 0 else 0.0,
 	}
 
 

@@ -91,6 +91,7 @@ const ANIMS := {
 	"idle": [2.0, true], "walk": [1.0, true], "run": [0.7, true], "roll": [0.6, false],
 	"jump_start": [0.2, false], "air": [0.6, true], "land": [0.25, false],
 	"attack_1": [0.5, false], "attack_2": [0.5, false], "attack_3": [0.5, false],
+	"block": [1.0, true],
 }
 
 

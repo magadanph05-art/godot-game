@@ -3,7 +3,7 @@ extends CharacterBody3D
 ## Caballero jugador en tercera persona: entrada, estados y movimiento con físicas.
 ## La parte visual (modelo, animaciones, capa) vive en el nodo `Model` (KnightVisual).
 
-enum State { MOVE, ROLL, ATTACK }
+enum State { MOVE, ROLL, ATTACK, BLOCK }
 
 ## Se emite en el instante de impacto de cada espadazo.
 signal attack_hit(index: int)
@@ -31,6 +31,8 @@ signal roll_finished
 @export var combo_window: float = 0.35
 ## Avance hacia delante en cada golpe (m).
 @export var attack_step: float = 0.6
+## Velocidad en guardia, como fracción de la de caminar.
+@export var block_speed_factor: float = 0.4
 ## Tiempo que se guarda una voltereta pulsada antes de poder hacerse (s).
 @export var roll_buffer_time: float = 0.15
 
@@ -47,6 +49,8 @@ var state: State = State.MOVE
 var mouse_captured: bool = false
 ## Golpe actual del combo (1–3); 0 si no hay combo en curso.
 var combo_index: int = 0
+## Segundos desde que empezó la guardia actual.
+var block_time: float = 0.0
 
 @onready var model: KnightVisual = $Model
 @onready var camera_pivot: Node3D = $CameraPivot
@@ -74,9 +78,10 @@ func _ready() -> void:
 	set_mouse_captured(true)
 
 
-## Daño recibido de un enemigo (se ignora durante la voltereta).
-func take_damage(amount: float) -> void:
-	combat.take_damage(amount)
+## Daño recibido de un enemigo situado en `from` (se ignora durante la voltereta).
+## Devuelve "hit", "blocked", "parried" o "ignored".
+func take_damage(amount: float, from: Vector3 = Vector3.INF) -> String:
+	return combat.take_damage(amount, from)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -115,6 +120,8 @@ func _physics_process(delta: float) -> void:
 			_process_roll()
 		State.ATTACK:
 			_process_attack(delta)
+		State.BLOCK:
+			_process_block(delta)
 
 	_want_jump = false
 	_want_roll = false
@@ -140,6 +147,12 @@ func _process_move(delta: float) -> void:
 		if _want_roll and _roll_cooldown_left == 0.0:
 			_start_roll()
 			return
+		if Input.is_action_pressed("block") and mouse_captured:
+			_enter(State.BLOCK)
+			block_time = 0.0
+			combo_index = 0
+			model.set_blocking(true)
+			return
 		if _want_attack:
 			_start_attack(combo_index + 1 if combo_index in [1, 2] else 1)
 			return
@@ -154,6 +167,33 @@ func _process_move(delta: float) -> void:
 	var weight := clampf(control * delta, 0.0, 1.0)
 	velocity.x = lerpf(velocity.x, direction.x * speed, weight)
 	velocity.z = lerpf(velocity.z, direction.z * speed, weight)
+
+
+func _process_block(delta: float) -> void:
+	block_time += delta
+	if not Input.is_action_pressed("block") or not is_on_floor():
+		_leave_block()
+		return
+	if _want_roll and _roll_cooldown_left == 0.0:
+		_leave_block()
+		_start_roll()
+		return
+	var forward := get_camera_forward()
+	model.rotation.y = lerp_angle(model.rotation.y, atan2(-forward.x, -forward.z), clampf(20.0 * delta, 0.0, 1.0))
+	var direction := _input_direction()
+	var speed := walk_speed * block_speed_factor * speed_multiplier
+	var weight := clampf(acceleration * delta, 0.0, 1.0)
+	velocity.x = lerpf(velocity.x, direction.x * speed, weight)
+	velocity.z = lerpf(velocity.z, direction.z * speed, weight)
+
+
+func _leave_block() -> void:
+	state = State.MOVE
+	model.set_blocking(false)
+
+
+func is_blocking() -> bool:
+	return state == State.BLOCK
 
 
 func _process_roll() -> void:

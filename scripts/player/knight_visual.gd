@@ -51,6 +51,14 @@ func set_locomotion(horizontal_speed: float, on_floor: bool) -> void:
 		_go(&"air")
 
 
+## Entra o sale de la pose de guardia (bucle).
+func set_blocking(blocking: bool) -> void:
+	if blocking and get_current_state() != &"block":
+		_go(&"block")
+	elif not blocking and get_current_state() == &"block":
+		_go(&"locomotion")
+
+
 func play_roll() -> void:
 	_go(&"roll")
 
@@ -104,12 +112,12 @@ func _build_state_machine() -> AnimationNodeStateMachine:
 	loco.max_space = run_anim_speed
 	sm.add_node(&"locomotion", loco)
 
-	for state in [&"air"] + ONE_SHOTS.keys():
+	for state in [&"air", &"block"] + ONE_SHOTS.keys():
 		var clip := AnimationNodeAnimation.new()
 		clip.animation = state
 		sm.add_node(state, clip)
 
-	var states: Array = [&"locomotion", &"air"] + ONE_SHOTS.keys()
+	var states: Array = [&"locomotion", &"air", &"block"] + ONE_SHOTS.keys()
 	for from in states:
 		for to in states:
 			if from == to:
