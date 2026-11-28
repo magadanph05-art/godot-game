@@ -60,8 +60,17 @@ var _roll_buffer_left: float = 0.0
 var _want_attack: bool = false
 
 
+@onready var combat: PlayerCombat = $Combat
+
+
 func _ready() -> void:
+	add_to_group("player")
 	_set_mouse_captured(true)
+
+
+## Daño recibido de un enemigo (se ignora durante la voltereta).
+func take_damage(amount: float) -> void:
+	combat.take_damage(amount)
 
 
 func _unhandled_input(event: InputEvent) -> void:

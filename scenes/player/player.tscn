@@ -1,7 +1,9 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player.gd" id="1_player"]
 [ext_resource type="PackedScene" path="res://scenes/player/knight_visual.tscn" id="2_visual"]
+[ext_resource type="Script" path="res://scripts/player/player_combat.gd" id="3_combat"]
+[ext_resource type="Script" path="res://scripts/combat/health.gd" id="4_health"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.35
@@ -36,3 +38,10 @@ margin = 0.2
 h_offset = 0.5
 current = true
 fov = 70.0
+
+[node name="Combat" type="Node" parent="."]
+script = ExtResource("3_combat")
+
+[node name="Health" type="Node" parent="Combat"]
+script = ExtResource("4_health")
+hurt_invulnerability = 0.5
