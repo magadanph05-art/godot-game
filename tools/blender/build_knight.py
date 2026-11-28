@@ -328,11 +328,233 @@ def build_mesh(armature):
 
 
 # ---------------------------------------------------------------------------
-# Animaciones (se añaden en build_animations; ver Task 3)
+# Animaciones
+#
+# Las rotaciones se escriben en grados como (x, y, z) en ejes "del personaje" alineados con el
+# padre: +X levanta hacia delante un miembro que cuelga (y echa hacia atrás el torso), +Z gira
+# hacia la izquierda del personaje, +Y inclina hacia su derecha. Para el lado izquierdo se usan
+# los mismos valores: mirror() invierte Y y Z.
+# Las piernas, brazos y la cabeza se animan; root y cape_* nunca (la capa la simula Godot).
 # ---------------------------------------------------------------------------
 
+FPS = 30
+ANIM_BONES = [b for b in BONE_ORDER if b != "root" and not b.startswith("cape_")]
+SECONDARY = {"head", "forearm_L", "forearm_R", "hand_L", "hand_R"}  # se retrasan 1 fotograma (solapamiento)
+
+# Pose de guardia: se suma a todas las animaciones.
+BASE = {
+    "chest": (0, 0, 0),
+    "upper_arm_R": (10, 14, 0), "forearm_R": (40, 0, 0), "hand_R": (-75, 0, 0),
+    "upper_arm_L": (6, 14, 0), "forearm_L": (25, 0, 0), "hand_L": (0, 0, 0),
+    "thigh_R": (0, 0, 0), "thigh_L": (0, 0, 0), "shin_R": (0, 0, 0), "shin_L": (0, 0, 0),
+}
+
+
+def mirror(v):
+    return (v[0], -v[1], -v[2])
+
+
+def sides(name_r, v):
+    """Devuelve {bone_R: v, bone_L: mirror(v)}."""
+    return {name_r: v, name_r.replace("_R", "_L"): mirror(v)}
+
+
+def euler_q(rest3, rot_deg, prev=None):
+    from mathutils import Euler
+    rw = Euler([math.radians(a) for a in rot_deg], "XYZ").to_matrix()
+    q = (rest3.inverted() @ rw @ rest3).to_quaternion()
+    if prev is not None and prev.dot(q) < 0:
+        q.negate()
+    return q
+
+
+class Anim:
+    def __init__(self, name, frames, loop):
+        self.name, self.frames, self.loop = name, frames, loop
+        self.rot = {}   # bone -> {frame: (x,y,z)}
+        self.loc = {}   # bone -> {frame: (x,y,z)} desplazamiento en ejes del personaje
+
+    def r(self, frame, **bones):
+        for b, v in bones.items():
+            self.rot.setdefault(b, {})[frame] = v
+        return self
+
+    def rs(self, frame, poses):
+        for b, v in poses.items():
+            self.rot.setdefault(b, {})[frame] = v
+        return self
+
+    def l(self, frame, bone, v):
+        self.loc.setdefault(bone, {})[frame] = v
+        return self
+
+
+def add(a, b):
+    return tuple(x + y for x, y in zip(a, b))
+
+
+def bake(armature, anim):
+    action = bpy.data.actions.new(anim.name)
+    action.use_fake_user = True
+    armature.animation_data.action = action
+    pb = armature.pose.bones
+    for bone in ANIM_BONES:
+        p = pb[bone]
+        p.rotation_mode = "QUATERNION"
+        rest3 = p.bone.matrix_local.to_3x3()
+        keys = dict(anim.rot.get(bone, {}))
+        if not keys:
+            keys = {0: (0, 0, 0)}
+        if 0 not in keys:
+            keys[0] = (0, 0, 0)
+        if anim.frames not in keys:
+            keys[anim.frames] = keys[0] if anim.loop else (0, 0, 0)
+        prev = None
+        delay = 1 if (bone in SECONDARY and not anim.loop) else 0
+        for f in sorted(keys):
+            ff = f if f in (0, anim.frames) else min(f + delay, anim.frames - 1)
+            p.rotation_quaternion = euler_q(rest3, add(BASE.get(bone, (0, 0, 0)), keys[f]), prev)
+            prev = p.rotation_quaternion.copy()
+            p.keyframe_insert("rotation_quaternion", frame=ff)
+        locs = anim.loc.get(bone)
+        if locs:
+            if 0 not in locs:
+                locs[0] = (0, 0, 0)
+            if anim.frames not in locs:
+                locs[anim.frames] = locs[0] if anim.loop else (0, 0, 0)
+            for f in sorted(locs):
+                p.location = rest3.inverted() @ Vector(locs[f])
+                p.keyframe_insert("location", frame=f)
+    track = armature.animation_data.nla_tracks.new()
+    track.name = anim.name
+    track.strips.new(anim.name, 0, action)
+    armature.animation_data.action = None
+
+
+def anim_idle():
+    a = Anim("idle", 60, True)
+    for f, k in ((0, 0.0), (30, 1.0)):
+        a.r(f, chest=(-2 * k, 0, 0), head=(2 * k, 0, 0), spine=(0, 0, 0))
+        a.rs(f, sides("upper_arm_R", (2 * k, 0, 0)))
+        a.l(f, "hips", (0, 0, -0.008 * k))
+    return a
+
+
+def gait(name, frames, stride, knee, lean, bob, arm, twist):
+    a = Anim(name, frames, True)
+    h = frames // 2
+    for f, phase in ((0, 1), (h // 2, 0), (h, -1), (h + h // 2, 0)):
+        # phase 1: pierna derecha delante; phase -1: izquierda delante
+        a.r(f,
+            thigh_R=(stride * phase, 0, 0), thigh_L=(-stride * phase, 0, 0),
+            shin_R=(-knee * (1 if phase == -1 else 0.15), 0, 0), shin_L=(-knee * (1 if phase == 1 else 0.15), 0, 0),
+            foot_R=(10 * phase, 0, 0), foot_L=(-10 * phase, 0, 0),
+            upper_arm_R=(-arm * 0.4 * phase, 0, 0), upper_arm_L=(arm * phase, 0, 0),
+            spine=(lean * 0.5, 0, twist * phase), chest=(lean * 0.5, 0, twist * phase),
+            hips=(0, 0, -twist * phase * 0.8), head=(-lean, 0, -twist * phase))
+        a.l(f, "hips", (0, 0, -bob if phase != 0 else 0.0))
+    # en el paso intermedio la pierna que avanza dobla la rodilla
+    a.r(h // 2, shin_L=(-knee * 1.1, 0, 0), shin_R=(-knee * 0.1, 0, 0))
+    a.r(h + h // 2, shin_R=(-knee * 1.1, 0, 0), shin_L=(-knee * 0.1, 0, 0))
+    return a
+
+
+def anim_roll():
+    a = Anim("roll", 18, False)
+    tuck = {**sides("thigh_R", (95, 0, 0)), **sides("shin_R", (-120, 0, 0)), **sides("upper_arm_R", (55, 0, 0))}
+    a.rs(3, {**sides("thigh_R", (50, 0, 0)), **sides("shin_R", (-70, 0, 0))})
+    a.r(3, hips=(-45, 0, 0), chest=(-25, 0, 0), head=(-15, 0, 0)).l(3, "hips", (0, 0.15, -0.35))
+    a.rs(6, tuck).r(6, hips=(-150, 0, 0), chest=(-30, 0, 0), head=(-25, 0, 0)).l(6, "hips", (0, 0.05, -0.5))
+    a.rs(9, tuck).r(9, hips=(-240, 0, 0), chest=(-30, 0, 0), head=(-25, 0, 0)).l(9, "hips", (0, -0.05, -0.45))
+    a.rs(12, {**sides("thigh_R", (80, 0, 0)), **sides("shin_R", (-100, 0, 0)), **sides("upper_arm_R", (30, 0, 0))})
+    a.r(12, hips=(-320, 0, 0), chest=(-20, 0, 0), head=(-10, 0, 0)).l(12, "hips", (0, -0.05, -0.32))
+    a.rs(15, {**sides("thigh_R", (35, 0, 0)), **sides("shin_R", (-45, 0, 0))})
+    a.r(15, hips=(-355, 0, 0), chest=(-10, 0, 0)).l(15, "hips", (0, 0, -0.12))
+    a.r(18, hips=(-360, 0, 0))
+    return a
+
+
+def anim_jump_start():
+    a = Anim("jump_start", 6, False)
+    a.rs(3, {**sides("thigh_R", (35, 0, 0)), **sides("shin_R", (-60, 0, 0)), **sides("foot_R", (25, 0, 0))})
+    a.r(3, chest=(-15, 0, 0)).l(3, "hips", (0, 0, -0.14))
+    a.rs(6, {**sides("thigh_R", (-5, 0, 0)), **sides("upper_arm_R", (25, 0, 0))}).l(6, "hips", (0, 0, 0.02))
+    return a
+
+
+def anim_air():
+    a = Anim("air", 18, True)
+    for f, k in ((0, 0.0), (9, 1.0)):
+        a.r(f, thigh_R=(30 + 5 * k, 0, 0), shin_R=(-45, 0, 0), thigh_L=(5, 0, 0), shin_L=(-25 - 5 * k, 0, 0),
+            upper_arm_R=(20, 10 + 4 * k, 0), upper_arm_L=(15, 25 + 4 * k, 0), chest=(-5, 0, 0))
+    return a
+
+
+def anim_land():
+    a = Anim("land", 8, False)
+    a.rs(2, {**sides("thigh_R", (45, 0, 0)), **sides("shin_R", (-75, 0, 0)), **sides("foot_R", (30, 0, 0))})
+    a.r(2, chest=(-15, 0, 0), head=(5, 0, 0)).l(2, "hips", (0, 0, -0.18))
+    a.rs(5, {**sides("thigh_R", (15, 0, 0)), **sides("shin_R", (-25, 0, 0))}).l(5, "hips", (0, 0, -0.05))
+    return a
+
+
+def attack(name, windup, strike, follow, legs=None, hips_step=0.12):
+    """Espadazo de 15 fotogramas (0,5 s) con impacto en el fotograma 6 (0,2 s)."""
+    a = Anim(name, 15, False)
+    stance = legs or {"thigh_R": (25, 0, 0), "shin_R": (-20, 0, 0), "thigh_L": (-20, 0, 0), "shin_L": (-15, 0, 0)}
+    a.rs(3, {**windup, **stance})
+    a.rs(6, {**strike, **stance}).l(6, "hips", (0, hips_step, -0.05))
+    a.rs(10, {**follow, **stance}).l(10, "hips", (0, hips_step, -0.04))
+    return a
+
+
+def anim_attacks():
+    a1 = attack(  # tajo diagonal de derecha-arriba a izquierda-abajo
+        "attack_1",
+        windup={"chest": (5, 0, -35), "spine": (0, 0, -10), "upper_arm_R": (120, -20, -40),
+                "forearm_R": (10, 0, 0), "hand_R": (40, 0, 0)},
+        strike={"chest": (-15, 0, 30), "spine": (-5, 0, 10), "upper_arm_R": (60, 30, 50),
+                "forearm_R": (-20, 0, 0), "hand_R": (30, 0, 0)},
+        follow={"chest": (-10, 0, 40), "spine": (-5, 0, 12), "upper_arm_R": (25, 45, 55),
+                "forearm_R": (0, 0, 0), "hand_R": (10, 0, 0)})
+    a2 = attack(  # revés horizontal: se prepara junto al hombro izquierdo y barre hacia la derecha
+        "attack_2",
+        windup={"chest": (0, 0, 45), "spine": (0, 0, 12), "upper_arm_R": (75, 0, 95),
+                "forearm_R": (60, 0, 0), "hand_R": (0, 0, 0)},
+        strike={"chest": (-10, 0, -35), "spine": (0, 0, -10), "upper_arm_R": (85, 0, -50),
+                "forearm_R": (5, 0, 0), "hand_R": (20, 90, 0)},
+        follow={"chest": (-5, 0, -50), "spine": (0, 0, -12), "upper_arm_R": (70, 0, -75),
+                "forearm_R": (10, 0, 0), "hand_R": (20, 90, 0)},
+        legs={"thigh_L": (25, 0, 0), "shin_L": (-20, 0, 0), "thigh_R": (-20, 0, 0), "shin_R": (-15, 0, 0)})
+    a3 = attack(  # tajo descendente amplio a dos manos
+        "attack_3",
+        windup={"chest": (15, 0, 0), "spine": (10, 0, 0), "head": (10, 0, 0),
+                "upper_arm_R": (165, -10, 0), "forearm_R": (20, 0, 0), "hand_R": (60, 0, 0),
+                "upper_arm_L": (160, 10, 0), "forearm_L": (30, 0, 0)},
+        strike={"chest": (-35, 0, 0), "spine": (-15, 0, 0), "head": (-10, 0, 0),
+                "upper_arm_R": (55, -10, 0), "forearm_R": (0, 0, 0), "hand_R": (20, 0, 0),
+                "upper_arm_L": (50, 10, 0), "forearm_L": (10, 0, 0)},
+        follow={"chest": (-30, 0, 0), "spine": (-12, 0, 0), "upper_arm_R": (35, -10, 0),
+                "forearm_R": (0, 0, 0), "hand_R": (0, 0, 0), "upper_arm_L": (30, 10, 0)},
+        legs={"thigh_R": (40, 0, 0), "shin_R": (-45, 0, 0), "thigh_L": (-30, 0, 0), "shin_L": (-20, 0, 0)},
+        hips_step=0.2)
+    a3.l(6, "hips", (0, 0.2, -0.15)).l(10, "hips", (0, 0.2, -0.14))
+    return [a1, a2, a3]
+
+
 def build_animations(armature):
-    pass
+    bpy.context.scene.render.fps = FPS
+    armature.animation_data_create()
+    anims = [anim_idle(),
+             gait("walk", 30, stride=28, knee=40, lean=-4, bob=0.025, arm=18, twist=6),
+             gait("run", 21, stride=48, knee=85, lean=-14, bob=0.045, arm=35, twist=10),
+             anim_roll(), anim_jump_start(), anim_air(), anim_land(), *anim_attacks()]
+    for a in anims:
+        bake(armature, a)
+    # dejar el esqueleto en reposo
+    for p in armature.pose.bones:
+        p.rotation_quaternion = (1, 0, 0, 0)
+        p.location = (0, 0, 0)
 
 
 # ---------------------------------------------------------------------------

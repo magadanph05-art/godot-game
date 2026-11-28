@@ -84,3 +84,49 @@ func test_faces_minus_z() -> void:
 					sum += v
 				visor_z = (mi.global_transform * (sum / verts.size())).z
 	assert_true(visor_z < -0.05, "la visera debe estar en la cara frontal (−Z); z=%s" % visor_z)
+
+
+const ANIMS := {
+	# nombre: [duración en s, en bucle]
+	"idle": [2.0, true], "walk": [1.0, true], "run": [0.7, true], "roll": [0.6, false],
+	"jump_start": [0.2, false], "air": [0.6, true], "land": [0.25, false],
+	"attack_1": [0.5, false], "attack_2": [0.5, false], "attack_3": [0.5, false],
+}
+
+
+func _player(k: Node) -> AnimationPlayer:
+	var aps := k.find_children("*", "AnimationPlayer", true, false)
+	assert_true(aps.size() == 1, "debe haber un AnimationPlayer en el modelo")
+	return aps[0] if aps.size() > 0 else null
+
+
+func test_animations() -> void:
+	var k := _knight()
+	if k == null:
+		return
+	var ap := _player(k)
+	if ap == null:
+		return
+	for name in ANIMS:
+		assert_true(ap.has_animation(name), "falta la animación " + name)
+		if not ap.has_animation(name):
+			continue
+		var a := ap.get_animation(name)
+		assert_near(a.length, ANIMS[name][0], 0.02, "duración de " + name)
+		var loops: bool = a.loop_mode != Animation.LOOP_NONE
+		assert_true(loops == ANIMS[name][1], "%s: bucle=%s, esperado %s" % [name, loops, ANIMS[name][1]])
+
+
+func test_no_cape_or_root_tracks() -> void:
+	var k := _knight()
+	if k == null:
+		return
+	var ap := _player(k)
+	if ap == null:
+		return
+	for name in ap.get_animation_list():
+		var a := ap.get_animation(name)
+		for t in a.get_track_count():
+			var sub := str(a.track_get_path(t).get_concatenated_subnames())
+			assert_true(not sub.begins_with("cape_"), "%s anima la capa (%s)" % [name, sub])
+			assert_true(sub != "root", "%s anima el hueso root" % name)
