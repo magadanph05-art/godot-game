@@ -1,0 +1,20 @@
+# Godot 4
+.godot/
+/android/
+
+# Exportaciones
+/build/
+/export/
+*.exe
+*.pck
+*.x86_64
+
+# Puede contener credenciales de exportación
+export_credentials.cfg
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+*.tmp
+.vscode/
+.idea/

@@ -1,0 +1,21 @@
+# Normalizar finales de línea
+* text=auto eol=lf
+
+# Archivos binarios habituales en proyectos de Godot
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.exr binary
+*.hdr binary
+*.glb binary
+*.gltf text
+*.blend binary
+*.fbx binary
+*.obj text
+*.wav binary
+*.ogg binary
+*.mp3 binary
+*.ttf binary
+*.otf binary
+*.res binary
