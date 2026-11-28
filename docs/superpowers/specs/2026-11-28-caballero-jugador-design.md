@@ -105,6 +105,10 @@ revisión visual con capturas en cada paso.
   durante la voltereta (evita quedar encajado al levantarse). Se expone un indicador de
   invulnerabilidad (i-frames) para cuando existan enemigos, sin efecto aún.
 - La gravedad actúa siempre, también durante la voltereta y el ataque.
+- **Dirección de la voltereta**: la de las teclas de movimiento pulsadas (relativa a la cámara); sin
+  teclas, hacia donde mira el caballero.
+- **Dirección del ataque (decisión del usuario)**: hacia donde mira la **cámara** (proyectada en el
+  plano horizontal). Al iniciar cada espadazo el caballero gira rápidamente hacia esa dirección.
 - Ataque: combo de 3 golpes encadenables pulsando de nuevo dentro de una ventana de tiempo; durante
   el golpe el desplazamiento se reduce mucho y hay un pequeño avance hacia delante.
 
