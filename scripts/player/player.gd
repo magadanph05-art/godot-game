@@ -5,8 +5,10 @@ extends CharacterBody3D
 
 enum State { MOVE, ROLL, ATTACK }
 
-## Se emite en el instante de impacto de cada espadazo (aún no golpea nada).
+## Se emite en el instante de impacto de cada espadazo.
 signal attack_hit(index: int)
+## Se emite cuando una voltereta termina (no si se interrumpe).
+signal roll_finished
 
 @export_group("Movimiento")
 @export var walk_speed: float = 4.5
@@ -163,6 +165,7 @@ func _process_roll() -> void:
 		_roll_cooldown_left = roll_cooldown * roll_cooldown_multiplier
 		velocity.x *= 0.3
 		velocity.z *= 0.3
+		roll_finished.emit()
 
 
 func _process_attack(delta: float) -> void:
