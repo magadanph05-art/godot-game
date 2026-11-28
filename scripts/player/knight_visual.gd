@@ -8,6 +8,11 @@ extends Node3D
 @export var run_anim_speed: float = 7.5
 @export var blend_time: float = 0.1
 
+@export_group("Brillo de la espada")
+@export var sword_light_color: Color = Color(1.0, 0.86, 0.5)
+@export var sword_light_energy: float = 0.4
+@export var sword_light_range: float = 1.5
+
 const ONE_SHOTS := {
 	# estado: estado al que pasa al terminar
 	&"roll": &"locomotion",
@@ -37,6 +42,7 @@ func _ready() -> void:
 		cape = CapeSimulator.new()
 		cape.name = "CapeSimulator"
 		skeletons[0].add_child(cape)
+		_add_sword_light(skeletons[0])
 
 
 func set_locomotion(horizontal_speed: float, on_floor: bool) -> void:
@@ -63,6 +69,20 @@ func play_land() -> void:
 
 func get_current_state() -> StringName:
 	return _playback.get_current_node() if _playback else &""
+
+
+func _add_sword_light(skeleton: Skeleton3D) -> void:
+	var attachment := BoneAttachment3D.new()
+	attachment.name = "SwordAttachment"
+	attachment.bone_name = "sword"
+	skeleton.add_child(attachment)
+	var light := OmniLight3D.new()
+	light.name = "SwordLight"
+	light.light_color = sword_light_color
+	light.light_energy = sword_light_energy
+	light.omni_range = sword_light_range
+	light.position = Vector3(0, 0.55, 0)  # hacia la mitad de la hoja
+	attachment.add_child(light)
 
 
 func _go(state: StringName) -> void:
