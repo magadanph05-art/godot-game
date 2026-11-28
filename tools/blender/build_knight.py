@@ -765,11 +765,15 @@ def apply_mixamo(armature):
         ("walk", P("sword and shield run"), run), ("run", P("sword and shield run"), run),
         ("walk_u", P("sword and shield run"), run_u), ("run_u", P("sword and shield run"), run_u),
         ("roll", M("Sprinting Forward Roll"), dict(frames=18, src_range=(2, 32))),
-        # combo: impacto alineado a 0,30 / 0,37 / 0,40 s (fotogramas 9 / 11 / 12)
-        ("attack_1", P("sword and shield attack (4)"), dict(frames=21, hit=(14, 9), relax_left=0.3)),
-        # (slash (5) se agachaba casi hasta el suelo: el usuario prefiere golpes de pie)
-        ("attack_2", P("sword and shield slash (3)"), dict(frames=24, hit=(25, 11), relax_left=0.3)),
-        ("attack_3", P("sword and shield slash"), dict(frames=28, src_range=(0, 40), hit=(18, 12), relax_left=0.3)),
+        # Combo a una mano, sin escudo (Mixamo "Standing Melee Attack ..."): se usa solo el tramo
+        # del golpe (sin el gesto previo ni la vuelta a reposo); impacto a 0,30 / 0,37 / 0,40 s.
+        ("attack_1", M("Standing Melee Attack Horizontal"), dict(frames=21, src_range=(14, 50), hit=(28, 9))),
+        ("attack_2", M("Standing Melee Attack Backhand"), dict(frames=24, src_range=(16, 60), hit=(31, 11))),
+        ("attack_3", M("Standing Melee Attack Downward"), dict(frames=28, src_range=(10, 50), hit=(25, 12))),
+        # Salto de Mixamo troceado en impulso, en el aire (bucle corto) y aterrizaje.
+        ("jump_start", M("Jump"), dict(frames=6, src_range=(0, 8))),
+        ("air", M("Jump"), dict(frames=18, src_range=(12, 16), loop=True, keep_height=False)),
+        ("land", M("Jump"), dict(frames=8, src_range=(20, 30))),
         ("block", P("sword and shield block idle"), dict(frames=30, src_range=(0, 40), loop=True)),
         ("block_walk_f", P("sword and shield walk"), dict(frames=24, loop=True, upper_from=P("sword and shield block idle"))),
         ("block_walk_b", P("sword and shield walk (2)"), dict(frames=24, loop=True, upper_from=P("sword and shield block idle"))),

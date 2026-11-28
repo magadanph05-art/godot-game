@@ -219,3 +219,6 @@ trasladadas al esqueleto del caballero por `tools/blender/retarget_mixamo.py`:
 - Combo más ágil: un golpe en cola empieza 0,15 s después del impacto del anterior, sin esperar a
   que termine su animación (0,45 / 0,52 s entre golpes).
 - Segundo golpe: `slash (3)` (de pie) en lugar de `slash (5)` (se agachaba).
+- Combo a una mano sin escudo (pedido del usuario): Mixamo `Standing Melee Attack Horizontal` →
+  `Backhand` → `Downward`, usando solo el tramo del golpe; salto de Mixamo (`Jump`) troceado en
+  impulso / aire / aterrizaje (en el aire sin subir la cadera: la altura la pone la física).
